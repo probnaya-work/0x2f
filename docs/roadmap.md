@@ -1,6 +1,38 @@
-# Scope and remaining work
+<a id="scope-and-remaining-work"></a>
 
-Published npm **0.2.0** remains the baseline. No tag/package version was changed.
+# Desktop and Runtime
+
+## Where to start
+
+**0x2F Runtime 1.1.0** runs coding tasks. Choose a harness, inspect the
+result, and review the next prompt before continuing. Use the CLI, terminal
+UI or local Web UI in the same project directory. Each reads the same
+task history in `.work/`. Phone control and self-hosted remote access
+remain experimental.
+
+**0x2F Desktop** is a Mac reader in development. Its starting question is
+“Why did we choose this, and what happened afterwards?” It brings selected
+project records together, keeps personal notes in a separate local library
+and lets you prepare a handoff for review. Starting a run stays in Runtime
+or your chosen tool. The npm package installs Runtime only.
+
+## If you already use 0x2F
+
+- Keep your project directory and `.work/` in place. Open a task with
+  `2f open <id>`, browse with `2f tui` or run `2f ui` for the local browser.
+- No migration or Desktop installation is required. A Desktop library
+  backup cannot replace a backup of your Runtime workspace.
+- The [Runtime manual](https://0x2f.space/docs.html), [installation guide](quickstart.md),
+  [commands](usage.md) and [upgrade and rollback instructions](releases/1.1.0.md#install-upgrade-and-rollback)
+  cover the published package. See [1.1.0 qualification](releases/1.1.0-qualification.md)
+  for tested platforms and limits.
+
+## November 2026 planning record
+
+The following notes describe an earlier integration candidate based on
+0.2.0. Use the versioned documents above for current installation and support.
+
+The baseline for this candidate was npm **0.2.0**. No tag or package version was changed.
 The integration candidate now adds attempt-owned cancellation and recovery,
 isolated Git task checkouts and saved patches, bounded context receipts, richer
 ACP/native check evidence, opt-in project checks, private backup/restore, explicit

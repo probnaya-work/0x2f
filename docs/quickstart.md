@@ -1,6 +1,8 @@
-# Quickstart — 1.1.0
+# 0x2F Runtime quickstart · 1.1.0
 
 Install **0x2f 1.1.0** from npm, or use the matching release archive.
+This gives you the `2f` command, the terminal UI and the local Web UI.
+For the separate Mac reader, see [Desktop and Runtime](roadmap.md).
 
 Use macOS or Linux/POSIX, Node.js ≥20, npm, and an installed coding harness.
 The harness owns its authentication and model access; 0x2F has no account.

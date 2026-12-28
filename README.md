@@ -3,19 +3,30 @@ INSTRUMENT
 
 Independent Computational Laboratory
 
-# 0x2F
+<a id="0x2f"></a>
+
+# 0x2F Runtime
 
 > **1.1.0 — review the context before continuing a task.**
 > Install the versioned package using [Install](#install).
-> Local CLI, TUI and desktop Web are the release scope on macOS and Linux.
+> The CLI, terminal UI and local Web UI share one workspace on macOS and Linux.
 > Phone companion and self-hosted remote access remain experimental.
 > [Release changes, support and qualification](docs/releases/1.1.0.md).
 
-0x2F is a local work router for coding agents. Give it engineering work —
-"Inspect why retries restart the whole run" — and it routes the task to a
-coding harness on your machine, runs it in the background, and tracks it
-through the lifecycle until you close it. **You work in terms of tasks, not
-agent sessions.**
+0x2F Runtime runs coding tasks through a harness on your machine. A task keeps
+its instructions, decisions and results across agent sessions. Start in the
+terminal, check the result in your browser and choose how to continue.
+
+| What you want to do | Where to start |
+| --- | --- |
+| Run a task or reopen one | [Install the `2f` command](#install) and follow the [quickstart](docs/quickstart.md) |
+| Review tasks in the terminal | [`2f tui`](#the-terminal-client) |
+| Open the same workspace in a browser | [`2f ui`](#local-web-and-phone) |
+| Check what the next agent will receive | [Continuation preview](docs/continuation-preview.md) |
+| Understand a decision across several projects | [How Desktop and Runtime fit together](docs/roadmap.md) |
+
+The npm package installs Runtime. **0x2F Desktop** is a separate Mac reader
+in development. Existing workspaces need no conversion to keep using Runtime.
 
 `0x2F` is hex for the ASCII `/` (47). The CLI is `2f`.
 
@@ -25,8 +36,8 @@ no build step, local-first.
 ```text
                           0x2F
 
-   Desktop                          Mobile
-   2f CLI · Web UI             phone browser
+   Local interfaces                 Mobile
+   CLI · TUI · Web             phone browser
         \                     (remote control,
          \   one task,          via your relay —
           \  many runs           outbound WS)
@@ -340,7 +351,9 @@ and the host also refuses that grant; REJECT and local inspection remain
 available. A completed worker's short-lived descendants get a bounded drain
 interval before retry; a still-existing execution group continues to block it.
 
-## Desktop + mobile
+<a id="desktop--mobile"></a>
+
+## Local Web and phone
 
 The CLI, the TUI and the Web are three surfaces over the same core:
 
@@ -358,7 +371,7 @@ events.
 If that port serves another workspace, use `2f ui <port>` to open this one on
 a different port.
 
-Control 0x2F from your phone on the **same Wi-Fi** — the Mac keeps running
+**Experimental phone control.** Control 0x2F on the **same Wi-Fi** — the Mac keeps running
 the work; the phone is a compact control surface:
 
 <picture>
@@ -554,7 +567,7 @@ YOUR MACHINE                          PRIVATE INFRASTRUCTURE (yours)
 local project       ◄── outbound ──►  relay (optional, for mobile)
 agent processes          WebSocket    · pairing + forwarding only
 task runtime                           · no task state, no credentials
-desktop UI
+local Web UI
 ```
 
 Execution stays on the selected runtime's host. The API binds to
