@@ -742,8 +742,8 @@ test("both themes paint their own ground, in every mode and at every size", asyn
 test("both palettes define their own semantic inks and ground", () => {
   const dark = palette("dark");
   const light = palette("light");
-  assert.equal(dark.bg, "#121923");
-  assert.equal(light.bg, "#f2f4f6");
+  assert.equal(dark.bg, "#19191b");
+  assert.equal(light.bg, "#f3f2ee");
   // Every role is defined in both, and no role was left pointing at the
   // other theme's value.
   for (const role of ["bg", "title", "fg", "dim", "heading", "rule", "accent", "key", "ok", "bad", "sel", "ghost"]) {
@@ -1228,5 +1228,23 @@ test("result precedes bookkeeping and a collapsed trace remains available on exp
     assert.doesNotMatch(collapsed, /TRACE_SENTINEL/);
     assert.match(collapsed, /t expand/);
     assert.match(draw(true), /TRACE_SENTINEL/);
+  }
+});
+
+test("the selected task shows its limits before history, including on an 80-column terminal", async () => {
+  const { runtime } = await makeRuntime();
+  const task = await runtime.actions.createWork({ brief: "Review the staging archive." });
+  const model = await snapshot(runtime);
+  Object.assign(model.tasks.find(item => item.id === task.id), {
+    state: "ready", status: "ready", brief: "Inspect both volumes of the archive.",
+    result: "## Result\nArchive opens.\n## Limitations\nOne volume only.\n## Verification\nOpened the index."
+  });
+  for (const [cols, rows] of [[80, 24], [120, 36], [160, 48]]) {
+    const built = frame(model, initialState(), { cols, rows, palette: palette("dark") });
+    const text = renderFrame(built.lines, cols, rows, { support: "none" }).join("\n");
+    assert.match(text, /One volume only\./);
+    assert.ok(text.indexOf("LIMITATIONS") < text.indexOf("REPORTED CHECKS"));
+    assert.match(text, /r full report/);
+    if (cols >= 120) assert.match(text, /ORIGINAL REQUEST/);
   }
 });

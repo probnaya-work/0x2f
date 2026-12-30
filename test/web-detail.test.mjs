@@ -67,7 +67,7 @@ test('mobile live updates keep the detail scroller and visible sticky strip conn
  const el=(tag,attrs={},children=[])=>{const node=new Node(attrs);for(const child of children)node.insertBefore(child,null);return node;};
  const replace=vm.runInNewContext(functionBody('replaceChildrenKeepingConnected','keepFocus')+'\nreplaceChildrenKeepingConnected',{});
  let mounted=null,revision=0;
- const render=vm.runInNewContext(functionBody('renderMobileDetail','renderMobile')+'\nrenderMobileDetail',{
+ const render=vm.runInNewContext(functionBody('elapsedClock','updateClocks')+functionBody('renderMobileDetail','renderMobile')+'\nrenderMobileDetail',{
   mobile:{detailId:4},mobileDetailMounted:null,state:{details:new Map()},
   document:{querySelector:()=>mounted},el,replaceChildrenKeepingConnected:replace,
   renderMobileDetailContent:()=>[el('h1',{class:'m-dtitle',text:'Revision '+revision})],
@@ -101,4 +101,48 @@ test('Safari address-bar and keyboard height changes do not rebuild the reader',
  const resize=vm.runInNewContext(source.slice(start,end)+'\nonViewportResize',{state,window,render:()=>{renders++;}});
  resize();resize();assert.equal(renders,0);
  window.innerWidth=844;resize();assert.equal(renders,1);assert.equal(state.width,844);
+});
+
+test("a slower detail read cannot replace the result of a more recent run", async () => {
+  const state = { details: new Map(), detailErrors: new Map() };
+  const pending = [];
+  const start = source.indexOf("async function ensureDetail(");
+  const end = source.indexOf("// --- keyboard", start);
+  const read = vm.runInNewContext(source.slice(start, end) + "\nensureDetail", {
+    state, render() {}, api: () => new Promise(resolve => pending.push(resolve))
+  });
+  const first = read(2);
+  const second = read(2);
+  pending[1]({ id: 2, result: "Latest result" });
+  await second;
+  pending[0]({ id: 2, result: "Prior result" });
+  await first;
+  assert.equal(state.details.get(2).result, "Latest result");
+});
+
+
+test("a clock tick updates elapsed time in place and freezes it when the host disconnects", async () => {
+  const { fmtDuration } = await import("../src/web/ledger.mjs");
+  const clock = { textContent: "", dataset: { clockOrigin: "1000", clockPrefix: "held " } };
+  const state = { connected: true, remote: true, macOnline: true };
+  const document = { querySelectorAll(selector) {
+    if (selector === "[data-clock-origin]") return [clock];
+    if (selector === "[data-live-trace]" || selector === "[data-offline-clock]") return [];
+    throw Error("Unexpected DOM update: " + selector);
+  } };
+  let now = 4000;
+  const start = source.indexOf("function updateClocks(");
+  const end = source.indexOf("setInterval(updateClocks", start);
+  const tick = vm.runInNewContext(source.slice(start, end) + "\nupdateClocks", {
+    state, document, fmtDuration, Date: { now: () => now }
+  });
+  tick();
+  assert.equal(clock.textContent, "held 0:03");
+  now += 1000;
+  state.macOnline = false;
+  tick();
+  assert.equal(clock.textContent, "held 0:03");
+  state.macOnline = true;
+  tick();
+  assert.equal(clock.textContent, "held 0:04");
 });

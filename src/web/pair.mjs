@@ -29,6 +29,7 @@ function setStatus(text, isError = false) {
 }
 
 function setBusy(busy) {
+  document.getElementById("pair-form").setAttribute("aria-busy", String(busy));
   go.disabled = busy;
   input.disabled = busy;
 }
@@ -80,7 +81,7 @@ async function pair(code) {
     });
     if (!claimRes.ok) {
       const info = await claimRes.json().catch(() => ({}));
-      setStatus(info.error ?? "Pairing failed — the code may be invalid, already used, or expired.", true);
+      setStatus((info.error ?? "Link invalid, already used or expired.") + " Run 2f pair on the host and open its new link.", true);
       return;
     }
     const { session } = await claimRes.json();
@@ -110,7 +111,7 @@ async function pair(code) {
           await new Promise(r => setTimeout(r, 2000));
           continue;
         }
-        setStatus(error.message, true);
+        setStatus(error.message + " Check the connection and use a new link and code from 2f pair.", true);
         return;
       }
     }
@@ -120,22 +121,26 @@ async function pair(code) {
       STORE_KEY,
       JSON.stringify({ relayUrl, session, phoneId, deviceId, key: b64encode(raw) })
     );
-    location.href = "/";
+    input.value = "";
+    setStatus("Device paired. Opening tasks…");
+    location.replace("/");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : String(error), true);
+    setStatus("Pairing could not finish. Check your connection and try again. If the link was used, run 2f pair for a fresh one.", true);
   } finally {
     setBusy(false);
+    if (statusEl.classList.contains("err")) input.focus();
   }
 }
 
-go.addEventListener("click", () => {
-  // Dashes/whitespace are display grouping only — the derivation uses the
-  // raw code, so "ZEPQ-QN4W-H8NG" and "ZEPQQN4WH8NG4D" are the same code.
+document.getElementById("pair-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (go.disabled) return;
   const code = input.value.trim().toUpperCase().replace(/[-\s]/g, "");
-  if (!code) return;
+  if (!code) {
+    setStatus("Enter the code shown by 2f pair on your host.", true);
+    input.focus();
+    return;
+  }
   pair(code);
-});
-input.addEventListener("keydown", e => {
-  if (e.key === "Enter") go.click();
 });
 input.focus();

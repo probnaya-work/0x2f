@@ -1,6 +1,6 @@
 # 0x2F — Development
 
-> **1.1.0**: [release scope and upgrade/rollback](releases/1.1.0.md), [execution/isolation/context contracts](engineering/2026-11-02/FOUNDATIONS.md), and [commands](usage.md).
+> **1.2.0**: [release scope and upgrade/rollback](releases/1.2.0.md), [execution/isolation/context contracts](engineering/2026-11-02/FOUNDATIONS.md), and [commands](usage.md).
 
 How to work on this repository. For what the pieces *mean*, see
 [`architecture.md`](architecture.md); for the product-level story, the root
@@ -272,12 +272,22 @@ explains which experimental work is deliberately excluded from the main line.
 The Web and phone surfaces offer Light / Dark / System in SETTINGS. System is
 initially selected and follows `prefers-color-scheme`; explicit preferences are
 saved under `0x2f.theme` on the client origin. If browser storage is unavailable,
-the preference works for the session. The pairing page shares the preference.
+the preference works for the session. Text size (Small / Medium / Large) is
+independent of the theme and defaults to Medium. The client stores it under
+`0x2f.textSize` and applies it before the first paint. Web, phone, Pair and
+the local continuation preview share the choice on the same origin. The
+preview has its own size control so the reviewed input can stay open.
 
 `src/web/theme.js` is a classic parser-blocking script in both HTML heads,
 before stylesheets. Keep that ordering and the local/static asset routes in
 sync: it resolves the theme before the first paint without weakening CSP.
-`theme.css` keeps the original light surface colours and defines a graphite
-dark palette. The pure ledger's presentation values become CSS variables at
-the DOM boundary, so switching appearance does not reload tasks or discard
-input. The TUI continues to use its existing default and `--light` option.
+`theme.css` defines the warm light and graphite dark surfaces for Web and Pair.
+Both load the double-stroke mark, Archivo and Geist Mono from `src/web/brand/`
+on the client origin. Each font's OFL license ships alongside it. The TUI
+uses the terminal font, a corresponding role palette and the `--light` option.
+
+On desktop, search the ledger by request, ID or state. Select a row to compare
+its request with the report. On a phone, select a ready task for a short reading
+and choose **Open task** for its full report and receipts. Both surfaces pair
+a saved Result section with Limitations when present. Unstructured reports
+are excerpted. Only recorded Run data contributes to the check receipts.

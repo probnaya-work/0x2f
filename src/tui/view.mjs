@@ -24,7 +24,7 @@ import {
   INPUT_LABELS
 } from "./state.mjs";
 import { fmtDuration, isCommandLine } from "../web/ledger.mjs";
-import { resultEvidence, reportedSection } from "../web/result-evidence.mjs";
+import { resultEvidence, resultReading } from "../web/result-evidence.mjs";
 import { editorRows, composerTextWidth } from "./editor.mjs";
 import { displayWidth, takeCells, tailCells, cellRows, firstGrapheme } from "./text.mjs";
 import { MAX_BRIEF } from "../core/limits.mjs";
@@ -309,8 +309,8 @@ export function buildLeft(model, state, w, p, T) {
 
   lines.push({
     cells: [
-      T(" 0x2F ", p.title, 600),
-      T(cut(label, w - 7),
+      T(" // ", p.accent, 600), T("0x2F ", p.title, 600),
+      T(cut(label, w - 10),
         searching ? p.accent : p.dim,
         state.searching ? 600 : 400)
     ]
@@ -378,7 +378,8 @@ export function buildLeft(model, state, w, p, T) {
       }
       if (sub && (isSelected || task.state === "needs" || task.state === "failed")) {
         if (isSelected) {
-          const summary = task.state === "ready" ? task.files.length + (task.files.length === 1 ? " file changed" : " files changed")
+          const changed = task.files.length + (task.files.length === 1 ? " file changed" : " files changed");
+          const summary = task.state === "ready" ? (task.files.length ? changed : "report available")
             : task.state === "needs" ? task.halt?.kind === "decision" ? "answer needed" : "permission needed"
               : task.state === "failed" ? task.fail?.at ?? "stopped" : "executing";
           sub = [T("       " + cut(task.providerName + " · " + (w < 32 ? "run " + task.run : summary), w - 8), p.dim)];
@@ -620,21 +621,32 @@ function stateBlock(task, w, p, T) {
     });
     if (typeof task.result === "string" && task.result.trim()) {
       lines.push({ cells: [T("")] });
-      // The ledger is a decision surface, not a second log viewer. Show
-      // the reported conclusion and checks together; r retains the complete
-      // report, source evidence and every command receipt.
-      const summary = reportedSection(task.result, "Result") || task.result.trim();
-      const preview = proseRows(summary, Math.max(10, w - 6), p, T);
-      lines.push(...preview.slice(0, 8));
-      if (preview.length > 8) lines.push({ cells: bindings([["r", "full report · more below"]], w, p, T, "   ") });
-      const checks = reportedSection(task.result, "Verification");
-      if (checks && summary !== task.result.trim()) {
-        lines.push({ cells: [T("")] });
-        lines.push({ cells: [T(" REPORTED CHECKS", p.heading, 600)] });
-        const rows = proseRows(checks, Math.max(10, w - 6), p, T);
-        lines.push(...rows.slice(0, 6));
-        if (rows.length > 6) lines.push({ cells: bindings([["r", "all check details"]], w, p, T, "   ") });
-      }
+      const reading = resultReading(task.result);
+      const sideBySide = w >= 73 && Boolean(task.brief);
+      const resultWidth = sideBySide ? Math.floor(w * .58) : w - 2;
+      const body = [];
+      const addPassage = (label, text, maxRows) => {
+        if (!text) return;
+        if (label) body.push({ cells: [T(" " + label, p.heading, 600)] });
+        const rows = proseRows(text, Math.max(8, resultWidth - 4), p, T, "  ");
+        body.push(...rows.slice(0, maxRows));
+        if (rows.length > maxRows) body.push({ cells: [T("  …  r full report", p.dim)] });
+      };
+      addPassage(reading.label === "Report excerpt" ? "REPORT EXCERPT" : "", reading.lead, 4);
+      addPassage("LIMITATIONS", reading.limits, 4);
+      addPassage("REPORTED CHECKS", reading.checks, 3);
+      if (sideBySide) {
+        const requestWidth = w - resultWidth - 5;
+        const request = wrap(task.brief, requestWidth);
+        const shown = ["ORIGINAL REQUEST", ...request.slice(0, 7)];
+        if (request.length > 7) shown.push("…  r full request");
+        for (let i = 0; i < Math.max(body.length, shown.length); i++) {
+          const cells = body[i]?.cells ?? [];
+          const used = len(cells);
+          lines.push({ cells: [...cells, T(" ".repeat(Math.max(0, resultWidth - used)) + " │ ", p.rule),
+            T(shown[i] ?? "", i === 0 ? p.heading : p.dim, i === 0 ? 600 : 400)] });
+        }
+      } else lines.push(...body);
     }
     lines.push({ cells: [T("")] });
     lines.push({ cells: [T(" CHANGES", p.heading, 600), T("   ", p.dim), T("d", p.key, 600), T(" inspect", p.dim)] });

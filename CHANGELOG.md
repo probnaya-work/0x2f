@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 — 2026-12-30
+
+- Review a task’s request, result, evidence and next action in the redesigned Web, phone and terminal interfaces.
+- Choose Small, Medium or Large text in the browser, including Pair and the next-run preview.
+
+[Install, upgrade and review the screens](docs/releases/1.2.0.md).
+
 ## 0.3.0 — 2026-11-02
 
 - Add attempt-owned CANCEL with process-group drain and retained partial patches; recovery never signals a new process from an old PID.

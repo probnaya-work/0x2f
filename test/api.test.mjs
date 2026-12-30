@@ -295,6 +295,15 @@ test("GET / serves the 0x2F Web shell and its module assets", async () => {
       assert.match(asset.headers.get("content-type"), /javascript|text\/css/);
     }
 
+    for (const [file, type] of [
+      ["mark.svg", "image/svg+xml"], ["archivo-var-latin.woff2", "font/woff2"],
+      ["geist-mono-400-latin.woff2", "font/woff2"]
+    ]) {
+      const asset = await apiFetch(handle.url + "/app/brand/" + file);
+      assert.equal(asset.headers.get("content-type"), type);
+      assert.deepEqual(Buffer.from(await asset.arrayBuffer()), await fs.readFile(new URL("../src/web/brand/" + file, import.meta.url)));
+    }
+
     // The pairing page is served by the client origin (the local runtime) —
     // the relay never serves it.
     const pairPage = await apiFetch(handle.url + "/pair");

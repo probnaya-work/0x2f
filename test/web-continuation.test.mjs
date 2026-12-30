@@ -38,6 +38,7 @@ function harness(post, reloadTasks = async () => {}) {
   const document = { body: new Element("body"), activeElement: null };
   const { open, reconcile } = vm.runInNewContext("let continuationDialog = null;\n" + reconcileSource + source + "\n({open: previewContinuation, reconcile: reconcileContinuationDrafts})", {
     document, state, noteInputs, nextProviders: new Map(), post, reloadTasks,
+    renderTextSizeControl: () => new Element("label"),
     AbortSignal,
     el: (tag, attrs, children) => new Element(tag, attrs, children)
   });

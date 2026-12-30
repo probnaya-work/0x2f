@@ -130,6 +130,11 @@ const VENDOR_CRYPTO_FILES = [
 ];
 
 const ASSETS = {
+  "/app/brand/mark.svg": ["web/brand/mark.svg", "image/svg+xml"],
+  "/app/brand/archivo-var-latin.woff2": ["web/brand/archivo-var-latin.woff2", "font/woff2"],
+  "/app/brand/geist-mono-400-latin.woff2": ["web/brand/geist-mono-400-latin.woff2", "font/woff2"],
+  "/app/brand/archivo-OFL.txt": ["web/brand/archivo-OFL.txt", "text/plain; charset=utf-8"],
+  "/app/brand/geist-mono-OFL.txt": ["web/brand/geist-mono-OFL.txt", "text/plain; charset=utf-8"],
   "/app/theme.js": ["web/theme.js", "text/javascript; charset=utf-8"],
   "/app/theme.css": ["web/theme.css", "text/css; charset=utf-8"],
   "/": ["web/index.html", "text/html; charset=utf-8"],
@@ -326,8 +331,8 @@ function requireAuth(req, res, token, cookieName) {
   return false;
 }
 
-async function readAsset(name) {
-  return fs.readFile(new URL("./" + name, import.meta.url), "utf8");
+async function readAsset(name, encoding) {
+  return fs.readFile(new URL("./" + name, import.meta.url), encoding);
 }
 
 // --- workspace identity (dogfood review §02) --------------------------------
@@ -374,7 +379,7 @@ function escapeAttr(value) {
 }
 
 async function readShell(base) {
-  const html = await readAsset(ASSETS["/"][0]);
+  const html = await readAsset(ASSETS["/"][0], "utf8");
   const bootstrap = JSON.stringify({
     workspace: deriveWorkspace(base),
     node: localNodeLabel()

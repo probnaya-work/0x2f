@@ -7,26 +7,28 @@ import vm from "node:vm";
 import { buildClient, CLIENT_ASSETS, routeToFile } from "../deploy/client/build.mjs";
 
 const source = await fs.readFile(new URL("../src/web/theme.js", import.meta.url), "utf8");
-function browser({ saved = null, dark = false, blocked = false } = {}) {
+function browser({ saved = null, savedSize = null, dark = false, blocked = false } = {}) {
   const listeners = {};
   const controls = ["light", "dark", "system"].map(value => ({
     dataset: { themeOption: value }, pressed: null,
     setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; }
   }));
+  const sizeControl = { value: "medium", matches: selector => selector === "[data-text-size-control]" };
   const writes = [];
   const media = { matches: dark, addEventListener: (name, fn) => { listeners.media = fn; } };
   const document = {
     documentElement: { dataset: {} },
-    querySelectorAll: () => controls,
-    addEventListener: (name, fn) => { listeners[name] = fn; }
+    querySelectorAll: selector => selector === "[data-theme-option]" ? controls : [sizeControl],
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    dispatchEvent: event => { listeners[event.type]?.(event); }
   };
   const window = { matchMedia: () => media, addEventListener: (name, fn) => { listeners[name] = fn; } };
   const localStorage = {
-    getItem: () => { if (blocked) throw new Error("denied"); return saved; },
+    getItem: key => { if (blocked) throw new Error("denied"); return key === "0x2f.theme" ? saved : savedSize; },
     setItem: (key, value) => { if (blocked) throw new Error("denied"); writes.push([key, value]); }
   };
-  vm.runInNewContext(source, { document, window, localStorage });
-  return { theme: window.workTheme, document, media, listeners, controls, writes };
+  vm.runInNewContext(source, { document, window, localStorage, Event });
+  return { theme: window.workTheme, document, media, listeners, controls, sizeControl, writes };
 }
 
 test("first synchronous execution resolves System before DOMContentLoaded, for either OS scheme", () => {
@@ -88,6 +90,34 @@ test("segmented choices and cross-tab changes keep controls and preference in sy
   assert.equal(b.controls[2].pressed, "true");
 });
 
+test("text size is available before paint and persists independently of the appearance theme", () => {
+  const b = browser({ saved: "dark", savedSize: "small" });
+  assert.equal(b.document.documentElement.dataset.textSize, "small");
+  assert.equal(b.sizeControl.value, "small");
+  b.sizeControl.value = "large";
+  b.listeners.change({ target: b.sizeControl });
+  assert.deepEqual(b.writes, [["0x2f.textSize", "large"]]);
+  assert.equal(b.theme.preference, "dark");
+  assert.equal(browser({ savedSize: b.writes[0][1] }).theme.textSize, "large");
+  b.listeners.storage({ key: "0x2f.textSize", newValue: "small" });
+  assert.equal(b.sizeControl.value, "small");
+  b.listeners.storage({ key: "0x2f.theme", newValue: "light" });
+  assert.equal(b.theme.textSize, "small");
+  b.listeners.storage({ key: null, newValue: null });
+  assert.equal(b.theme.textSize, "medium");
+  assert.equal(b.theme.preference, "system");
+});
+
+test("unknown text sizes use Medium and blocked storage still allows a session preference", () => {
+  assert.equal(browser({ savedSize: "huge" }).theme.textSize, "medium");
+  const b = browser({ blocked: true });
+  b.theme.setTextSize("large");
+  b.theme.setTextSize("huge");
+  assert.equal(b.theme.textSize, "large");
+  assert.equal(b.document.documentElement.dataset.textSize, "large");
+  assert.deepEqual(b.writes, []);
+});
+
 test("ledger presentation colours stay reactive without rebuilding task DOM", () => {
   const b = browser();
   assert.equal(b.theme.cssValue("1px solid #2f5fa8"), "1px solid var(--accent, #2f5fa8)");
@@ -113,7 +143,7 @@ test("static client bundle includes the same bootstrap and palette as the local 
   const out = await fs.mkdtemp(path.join(os.tmpdir(), "0x2f-theme-build-"));
   try {
     await buildClient(out);
-    for (const route of ["/", "/pair", "/app/theme.js", "/app/theme.css"]) {
+    for (const route of ["/", "/pair", "/app/theme.js", "/app/theme.css", ...["mark.svg", "archivo-var-latin.woff2", "geist-mono-400-latin.woff2", "archivo-OFL.txt", "geist-mono-OFL.txt"].map(file => "/app/brand/" + file)]) {
       const asset = CLIENT_ASSETS.find(([, url]) => url === route);
       assert.ok(asset, route);
       assert.deepEqual(await fs.readFile(path.join(out, routeToFile(route))), await fs.readFile(new URL("../" + asset[0], import.meta.url)));
@@ -149,10 +179,11 @@ test("both Web palettes provide contrast for prose, attention, selection and pri
     for (const bg of ["code", "pre"]) assert.ok(contrast(p["code-ink"], p[bg]) >= 4.5, `code on ${bg}`);
     for (const bg of ["paper", "input", "attention"]) assert.ok(contrast(p.focus, p[bg]) >= 3);
   }
-  // The original light surfaces, typography and primary ink remain available.
-  assert.equal(palettes[0].paper, "#f6f8fa");
-  assert.equal(palettes[0].canvas, "#e4e8ec");
-  assert.equal(palettes[0].ink, "#2f2f2f");
+  // Pin the identity values in addition to the contrast checks above.
+  assert.equal(palettes[0].paper, "#fcfbf8");
+  assert.equal(palettes[0].canvas, "#f3f2ee");
+  assert.equal(palettes[0].ink, "#171718");
+  assert.equal(palettes[0].accent, "#5734fa");
 });
 
 test("terminal palettes retain legible prose, code, diff additions/removals and selected text", async () => {

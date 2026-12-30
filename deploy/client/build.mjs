@@ -32,6 +32,11 @@ const VENDOR_CRYPTO_FILES = [
 
 // [src-relative file, route, mime]. Keep in sync with src/server.mjs ASSETS.
 export const CLIENT_ASSETS = [
+  ["src/web/brand/mark.svg", "/app/brand/mark.svg", "image/svg+xml"],
+  ["src/web/brand/archivo-var-latin.woff2", "/app/brand/archivo-var-latin.woff2", "font/woff2"],
+  ["src/web/brand/geist-mono-400-latin.woff2", "/app/brand/geist-mono-400-latin.woff2", "font/woff2"],
+  ["src/web/brand/archivo-OFL.txt", "/app/brand/archivo-OFL.txt", "text/plain; charset=utf-8"],
+  ["src/web/brand/geist-mono-OFL.txt", "/app/brand/geist-mono-OFL.txt", "text/plain; charset=utf-8"],
   ["src/web/theme.js", "/app/theme.js", "text/javascript; charset=utf-8"],
   ["src/web/theme.css", "/app/theme.css", "text/css; charset=utf-8"],
   ["src/web/index.html", "/", "text/html; charset=utf-8"],

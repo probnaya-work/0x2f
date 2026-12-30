@@ -678,6 +678,7 @@ async function main(argv = process.argv.slice(2)) {
       print("");
       print(`Pairing code:  ${formatCode(result.code)}`);
     }
+    if (process.stdout.isTTY) print("On your phone, open the link and enter this code to see your tasks.");
     print(`It expires ${result.expiresAt} and is one-time — a second phone re-pairs with 2f pair again.`);
     if (!result.registered) {
       print("The relay has not confirmed the token yet — it will register as soon as the agent connects.");

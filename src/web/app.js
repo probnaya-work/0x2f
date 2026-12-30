@@ -25,7 +25,7 @@ import {
 import { createSoundPolicy } from "/app/sound-policy.mjs";
 import { createSlashPlayer } from "/app/sound.mjs";
 import { loadRemoteState, createRemoteClient } from "/app/remote.mjs";
-import { resultEvidence } from "/app/result-evidence.mjs";
+import { deliveredReading, resultEvidence, resultReading } from "/app/result-evidence.mjs";
 import { remotePermissionScope } from "/core/permission-scope.mjs";
 
 const EVENT_TYPES = [
@@ -117,6 +117,8 @@ const state = {
   eventsByTask: new Map(),
   seen: new Map(),
   openId: null,
+  search: "",
+  showComposer: false,
   selectedId: null,
   inspectId: null,
   // Run history selection: up to two runs of one task, inspected side by
@@ -256,6 +258,8 @@ const remoteState = loadRemoteState();
 let remoteClient = null;
 let remoteReady = null;
 if (remoteState) {
+  state.remote = true;
+  state.macOnline = false;
   remoteReady = createRemoteClient(remoteState)
     .then(client => {
       remoteClient = client;
@@ -330,6 +334,7 @@ function requestId() {
 // Mac is offline, mutating controls are unavailable — explicit failure beats
 // "taps SEND BACK now, it executes 15 minutes later".
 async function checkStatus() {
+  if (remoteReady) await remoteReady;
   let info = null;
   try {
     if (remoteClient) {
@@ -389,7 +394,7 @@ async function checkStatus() {
 }
 
 function remoteBlocked() {
-  if (state.remote && !state.macOnline) {
+  if (state.remote && (!state.macOnline || !state.connected || !navigator.onLine)) {
     flash("HOST OFFLINE — actions are unavailable until the execution host reconnects.");
     return true;
   }
@@ -614,7 +619,7 @@ async function loadAll() {
       persistRemoteCache();
       return;
     } catch (error) {
-      if (error.status === 503) {
+      if (error.status === 503 || error instanceof TypeError || !navigator.onLine) {
         // Mac offline: render the phone's own last-known state instead of the
         // relay's (the relay holds no content anymore).
         const cache = remoteClient.loadCache();
@@ -659,7 +664,8 @@ async function reloadTasks() {
   }
   // The mobile Task Detail screen keeps its own open-task id (state.openId
   // is desktop's inline-expand); refresh its cached detail the same way.
-  if (mobile.screen === "detail" && mobile.detailId !== null) ensureDetail(mobile.detailId);
+  const readingIds = new Set([state.openId, mobile.screen === "detail" ? mobile.detailId : mobile.glanceId]);
+  for (const id of readingIds) if (id !== null) ensureDetail(id);
   persistRemoteCache();
 }
 
@@ -675,8 +681,15 @@ function flash(message) {
   }, 4000);
 }
 
-// Reports whether the action succeeded, so a composed gesture (ANSWER &
-// CONTINUE) can stop instead of continuing past a failed step.
+// A lost refresh must not turn a successful mutation into an automatic retry.
+async function refreshAfterAction() {
+  try {
+    await reloadTasks();
+  } catch (error) {
+    flash("Action recorded. Could not refresh tasks: " + error.message);
+  }
+}
+
 async function act(fn) {
   try {
     await fn();
@@ -684,7 +697,7 @@ async function act(fn) {
     flash(error.message);
     return false;
   }
-  await reloadTasks();
+  await refreshAfterAction();
   return true;
 }
 
@@ -770,20 +783,22 @@ function previewContinuation(id, options) {
   let busy = false;
   let started = false;
   const title = el("h2", { id: "continuation-title", text: "Preview next run" });
-  const explanation = el("p", { text: "Review what the next agent will receive. A new correction or answer stays a draft until you start." });
+  const explanation = el("p", { class: "preview-explanation", text: "The next run has not started. Review the input before sending it." });
   const provider = el("select", { "aria-label": "Agent for next run", class: "composer-provider" }, [
     el("option", { value: "auto", text: "Auto · project routing" }),
     ...state.providers.map(item => el("option", { value: item.id, text: item.displayName ?? item.id, disabled: !item.available }))
   ]);
   provider.value = options.provider ?? state.tasks.find(task => task.id === id)?.execution?.provider ?? "auto";
   const providerLabel = el("label", {}, [el("span", { text: "Next agent " }), provider]);
-  const status = el("p", { role: "status", "aria-live": "polite", text: "Loading next run input…" });
+  const status = el("p", { class: "preview-meta", role: "status", "aria-live": "polite", text: "Loading next run input…" });
   const error = el("p", { class: "continuation-error", role: "alert" });
   const content = el("div", { class: "continuation-content" });
   const cancel = el("button", { class: "act act-quiet", text: "BACK TO TASK", type: "button", autofocus: "" });
   const refresh = el("button", { class: "act act-outline", text: "REFRESH PREVIEW", type: "button" });
   const start = el("button", { class: "act act-primary", text: "START NEXT RUN", type: "button", disabled: true });
-  dialog.append(title, explanation, providerLabel, status, error, content,
+  const stage = el("div", { class: "preview-stage eyebrow", text: "Task / " + id + " · Preview only" });
+  const heading = el("div", { class: "preview-heading" }, [title, renderTextSizeControl("preview")]);
+  dialog.append(stage, heading, explanation, providerLabel, status, error, content,
     el("div", { class: "continuation-actions" }, [cancel, refresh, start]));
   const loading = value => {
     busy = value;
@@ -807,21 +822,38 @@ function previewContinuation(id, options) {
       }
       reviewedRun = next.run;
       preview = next;
+      stage.textContent = "Task / " + id + " · Preview only";
+      explanation.textContent = "The next run has not started. Review the input before sending it.";
       status.textContent = "#" + id + " · Run " + next.run + " · " + next.provider +
         " · " + next.context.characters.toLocaleString() + " / " + next.context.maxChars.toLocaleString() + " characters";
       const delivery = { full: "included in full", excerpt: "excerpt; middle omitted", "reference-only": "reference only; result text omitted" };
       const inputs = el("section", {}, [el("h3", { text: "Your instructions · included in full" })]);
       if (!next.userInputs.length) inputs.append(el("p", { text: "No additional instructions. The original request is included in full." }));
       for (const note of next.userInputs) inputs.append(el("div", {}, [
-        el("strong", { text: note.kind ?? "Instruction" }), el("pre", { text: note.text })
+        el("strong", { text: (note.kind ?? "Instruction") + (next.options?.input && note === next.userInputs.at(-1) ? " · unsaved draft" : " · saved") }), el("pre", { text: note.text })
       ]));
       const results = el("section", {}, [el("h3", { text: "Previous results" })]);
       if (!next.context.artifacts.length) results.append(el("p", { text: "No previous results." }));
-      for (const artifact of next.context.artifacts) results.append(el("p", {
-        text: "Run " + artifact.run + " · " + (artifact.outcome ?? "unknown") + " · " + delivery[artifact.delivery]
-      }));
+      const latest = state.details?.get(id);
+      for (const artifact of next.context.artifacts) {
+        const description = "Run " + artifact.run + " · " + (artifact.outcome ?? "unknown") + " · " + delivery[artifact.delivery];
+        const chars = artifact.delivery === "excerpt" && Number.isFinite(artifact.includedCharacters)
+          ? " · " + artifact.includedCharacters.toLocaleString() + " characters included" : "";
+        const item = el("div", {}, [el("p", { class: "delivery-label", text: description + chars })]);
+        // Quote only a report that belongs to this run and that is present in
+        // the reviewed input. The exact-input reader covers every other case.
+        const saved = latest?.runs?.at(-1)?.run === artifact.run ? latest.result?.trim() : "";
+        const excerpt = saved && artifact.delivery === "full" ? deliveredReading(saved, next.prompt) : "";
+        if (excerpt) item.append(el("p", { class: "delivered-reading", text: excerpt }));
+        results.append(item);
+      }
       const exact = el("details", {}, [el("summary", { text: "Exact next run input" }), el("pre", { class: "continuation-prompt", text: next.prompt })]);
-      content.append(inputs, results, exact, el("p", { class: "continuation-scope", text: "Starts a fresh session with this recorded context. Hidden agent state and full transcripts are not transferred. Character counts are not model tokens." }));
+      const task = state.tasks.find(item => item.id === id);
+      const original = task?.brief || task?.title;
+      const included = original && next.prompt.includes(original);
+      const request = el("section", {}, [el("h3", { text: included ? "Original request · full" : "Task" }),
+        el("p", { class: "preview-request", text: included ? original : next.title })]);
+      content.append(request, inputs, results, exact, el("p", { class: "continuation-scope", text: "Starts a fresh session with this recorded context. Hidden agent state and full transcripts are not transferred. Character counts are not model tokens." }));
     } catch (cause) {
       if (!dialog.isConnected) return;
       status.textContent = "Preview unavailable. This request did not start a run.";
@@ -842,6 +874,8 @@ function previewContinuation(id, options) {
     started = true;
     loading(true);
     error.textContent = "";
+    stage.textContent = "Task / " + id + " · Start requested";
+    explanation.textContent = "Awaiting confirmation from the execution host.";
     status.textContent = "Starting reviewed continuation…";
     try {
       await post("/api/tasks/" + id + "/rerun", { ...reviewed.options, previewId: reviewed.previewId }, { signal: AbortSignal.timeout(30000) });
@@ -854,6 +888,7 @@ function previewContinuation(id, options) {
       pendingContinuationStarts.set(id, reviewed);
       preview = null;
       started = false;
+      explanation.textContent = "The execution host has the latest run state.";
       status.textContent = "Start was not confirmed. Return to the task to check its latest run before trying again.";
       error.textContent = cause.message;
       reloadTasks().catch(() => {});
@@ -899,7 +934,7 @@ async function answerDecision(id) {
     return false;
   }
   state.answers.delete(id);
-  await reloadTasks();
+  await refreshAfterAction();
   return true;
 }
 
@@ -1161,8 +1196,16 @@ const traceObserver = new ResizeObserver(entries => {
   for (const entry of entries) tracePainters.get(entry.target)?.(entry.contentRect.width);
 });
 
-function sizeTrace(node, paint) {
-  tracePainters.set(node, paint);
+function sizeTrace(node, row, kind, paint) {
+  const source = row.traceSource;
+  const live = source.coarse && source.live && kind !== "provenance";
+  if (live) node.dataset.liveTrace = "";
+  tracePainters.set(node, width => {
+    const current = live && state.connected && !(state.remote && !state.macOnline)
+      ? { ...source, elapsedSeconds: Math.max(0, (Date.now() - row.clockOrigin) / 1000) }
+      : source;
+    paint(traceAtWidth(current, width, kind));
+  });
   return node;
 }
 
@@ -1219,7 +1262,7 @@ function renderTrack(row, accent, provenance = false) {
     wrap.replaceChildren(...[provenance ? null : wash, track, el("div", { class: "track-axis" }), brackets, note].filter(Boolean));
   };
   paint(t);
-  return sizeTrace(wrap, width => paint(traceAtWidth(row.traceSource, width, provenance ? "provenance" : "main")));
+  return sizeTrace(wrap, row, provenance ? "provenance" : "main", paint);
 }
 
 // A small, unlabelled version of the trace for the collapsed row — never
@@ -1252,7 +1295,7 @@ function renderMiniLane(row, className, frozen = false) {
     lane.replaceChildren(...mobileTraceEls(t.cells, frozen));
   };
   paint({cells:row.mini, truncated:row.miniTruncated, total:row.miniTotal});
-  return sizeTrace(lane, width => paint(traceAtWidth(row.traceSource, width, "mini")));
+  return sizeTrace(lane, row, "mini", paint);
 }
 
 // READY/FAILED close with a small provenance trace instead of the live one:
@@ -1649,14 +1692,39 @@ function renderWorkspaceStatus() {
   ].filter(Boolean));
 }
 
+function disclosure(key, label, children) {
+  return el("details", { class: "task-disclosure", open: expandedSections.has(key),
+    onToggle: event => {
+      if (!event.currentTarget.isConnected) return;
+      if (event.currentTarget.open) expandedSections.add(key);
+      else expandedSections.delete(key);
+    }
+  }, [el("summary", { text: label, "data-focus-key": key }), ...children]);
+}
+
+function readingContent(row, detail) {
+  if (!detail) return renderDetailPending(row.id);
+  if (!detail.result?.trim()) return el("p", { class: "reading-empty", text: row.error || "No written result." });
+  const reading = resultReading(detail.result);
+  return el("div", { class: "reading", "data-text-reader": "reading-" + row.id }, [
+    el("div", { class: "eyebrow reading-label", text: reading.label + (detail.runs?.length ? " / Run " + two(detail.runs.at(-1).run) : "") }),
+    el("div", { class: "reading-lead" }, [richBody(reading.lead)]),
+    reading.limits ? el("div", { class: "reading-limit" }, [el("span", { class: "eyebrow", text: "Limitations" }), richBody(reading.limits)]) : null,
+    reading.checks ? el("div", { class: "reading-check" }, [el("span", { class: "eyebrow", text: "Agent verification" }), richBody(reading.checks)]) : null
+  ]);
+}
+
+function fullReport(row, detail) {
+  if (!detail?.result?.trim()) return null;
+  return disclosure("full-report-" + row.id, "Full report & check receipts", [
+    el("div", { class: "result-body", "data-text-reader": "report-" + row.id, "data-reader-scroll": "result-" + row.id, "data-focus-key": "result-" + row.id,
+      tabindex: "0", role: "region", "aria-label": "Written result" }, [richBody(detail.result), renderCheckEvidence(row, detail)])
+  ]);
+}
+
 function renderResult(row, detail) {
   if (row.failed && row.failureKind === "auth") return renderFailureBand(row);
-
-  const body = !detail ? renderDetailPending(row.id) : detail.result && detail.result.trim()
-    ? el("div", { class: "result-body", "data-reader-scroll": "result-" + row.id, "data-focus-key": "result-" + row.id, tabindex: "0", role: "region", "aria-label": "Written result" }, [richBody(detail.result.trim()), renderCheckEvidence(row, detail)])
-    : row.error
-      ? el("div", { class: "result-body", style: { color: COLORS.fail } }, [richBody(row.error)])
-      : el("div", { class: "band-pending", style: { color: COLORS.muted }, text: "no written result" });
+  const body = readingContent(row, detail);
 
   // SEND BACK: rerun through the shared action — the next run is rebuilt from
   // current Task state, so a correction recorded with NOTE reaches the agent.
@@ -1683,10 +1751,7 @@ function renderResult(row, detail) {
       ? el("div", { class: "acts" }, [sendBackBtn, closeButton(row.id)])
       : null;
 
-  return el("div", { class: "result" }, [
-    el("div", {}, [el("div", { class: "result-k", text: row.failed ? "FAILURE" : "RESULT" })]),
-    el("div", { class: "band-right" }, [body, acts].filter(Boolean))
-  ]);
+  return el("div", { class: "result" }, [body, acts]);
 }
 
 // The one capability-driven sentence the ledger ever shows (§09): either it
@@ -1707,7 +1772,7 @@ const noteInputs = new Map(); // taskId -> half-typed note
 
 function renderNoteLine(row) {
   const input = el("input", {
-    class: "note-input",
+    class: "note-input", "aria-label": "Note for the next run",
     "data-focus-key": "note-draft-" + row.id,
     placeholder: "correction / constraint for the next run…",
     autocomplete: "off",
@@ -1730,13 +1795,13 @@ function renderNoteLine(row) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ note })
       });
-      noteInputs.delete(row.id);
+      if (noteInputs.get(row.id)?.trim() === note) noteInputs.delete(row.id);
       flash("Note saved for the next run. The current run does not receive it.");
     } catch (error) {
       flash(error.message);
       return;
     }
-    await reloadTasks();
+    await refreshAfterAction();
   }
 
   btn.addEventListener("click", e => {
@@ -1761,104 +1826,64 @@ function renderNoteLine(row) {
   ]);
 }
 
-// Task ids already on screen. A row only plays its entrance animation the
-// first time it appears; re-renders (a progress event, the elapsed clock)
-// must leave it alone.
-const onScreen = new Set();
+const expandedSections = new Set();
 
-function renderRow(row, accent) {
-  const entering = !onScreen.has(row.id);
-  onScreen.add(row.id);
-  const gutter = el("div", { class: "row-gutter", style: { padding: row.gutterPad } }, [
-    row.selected ? el("span", { class: "row-tick", style: { background: accent } }) : null,
-    el("span", { class: "row-num", style: { color: row.numColor }, text: row.num })
+function renderRow(row, active) {
+  return el("button", {
+    type: "button", class: "journal-row", "data-state": row.status,
+    "aria-expanded": String(active), "aria-pressed": String(row.selected || active),
+    "data-focus-key": "task-row-" + row.id, onClick: () => toggleOpen(row.id)
+  }, [
+    el("span", { class: "journal-id", text: row.num }),
+    el("span", { class: "journal-title" }, inlineEls(parseInline(row.title))),
+    el("span", { class: "journal-progress" }, [el("span", { class: "journal-execution", text: row.sub }),
+      row.running && row.miniTotal ? renderMini(row) : null]),
+    el("span", { class: "journal-state", text: row.stateLabel })
   ]);
+}
 
-  let body;
-  if (row.compact) {
-    body = el(
-      "button",
-      { type: "button", class: "compact", "aria-expanded": "false", "aria-label": row.stateLabel + ": " + row.title + ". " + row.sub,
-        "data-focus-key": "task-row-" + row.id, style: { padding: row.pad }, onClick: () => toggleOpen(row.id) },
-      [
-        el("span", {
-          class: "compact-title",
-          style: { fontSize: row.titleSize, fontWeight: row.titleWeight, color: row.titleColor }
-        }, inlineEls(parseInline(row.title))),
-        el("div", { class: "compact-exec" }, [
-          el("span", { class: "compact-sub", style: { color: row.subColor }, text: row.sub }),
-          renderMini(row)
-        ]),
-        el("span", { class: "compact-state", style: { color: row.stateColor }, text: row.stateLabel })
-      ]
-    );
-  } else {
-    const detail = state.details?.get(row.id);
-    warnCapabilityDrift(row);
-    // One content order covers every status: each piece gates itself to
-    // null when the lifecycle stage does not carry it (§10) — a working row
-    // has a trace and no RESULT, a ready row has RESULT/PROVENANCE and no
-    // trace, a done row has only RESULT. No per-status branching is needed
-    // here because ledger.mjs already decided what exists.
-    body = el("div", { class: "task-detail", style: { padding: row.pad } }, [
-      el("div", { class: "detail-head", onClick: () => toggleOpen(row.id) }, [
-        el("h1", { class: "detail-title", style: { fontSize: row.titleSize } }, inlineEls(parseInline(row.title))),
-        el("span", { class: "detail-state", style: { color: row.stateColor }, text: row.stateLabel })
-      ]),
-      renderBrief(row),
-      detail?.checkout?.mode === "isolated" ? el("div", { class: "checkout-notice" }, inlineEls(parseInline(detail.appliedTree ? "Saved isolated result applied to the original workspace." : "Result lives in an isolated checkout. Review the saved patch; use `2f apply` on its host to transfer changes."))) : null,
-      row.running || state.tasks.find(t => t.id === row.id)?.runs?.at(-1)?.blockedOn?.live || (row.done && state.tasks.find(t => t.id === row.id)?.runs?.at(-1)?.outcome === "working") ? cancelButton(row.id) : null,
-      renderTrack(row, accent),
-      el("div", { class: "status-line" + (row.ready || row.done || row.halted ? " terminal" : "") }, [
-        row.halted ? null : el("span", { class: "status-phase", text: row.phaseLabel }),
-        row.halted ? null : el("span", { class: "status-arg", text: row.arg }),
-        el("span", { class: "status-node", text: row.node }),
-        el("span", { class: "status-div" }),
-        el("span", { class: "status-elapsed", text: row.elapsed })
-      ]),
-      // The AUTO routing decision, quietly: why 0x2F ran this task here.
-      row.routed
-        ? el("div", { class: "routed-line" }, [
-            el("span", { class: "routed-k", text: "ROUTED" }),
-            el("span", { class: "routed-v", text: row.routed.provider + " / " + (row.node.split(" / ")[0] || "local") }),
-            el("span", { class: "routed-why", text: row.routed.reason })
-          ])
-        : null,
-      renderCapabilityNote(row),
-      row.halted ? renderHalt(row, accent) : null,
-      row.ready || row.failed || row.done ? renderResult(row, detail) : null,
-      renderSections(row),
-      renderProvenance(row, accent),
-      renderNoteLine(row),
-      // Run history lives inside task detail: a compact RUNS strip, with
-      // per-run facts and side-by-side comparison behind selection.
-      detail && detail.runs ? renderRunsSection(detail, row, accent) : null
-    ]);
-  }
-
-  return el(
-    "div",
-    {
-      class: "row" + (entering ? " enter" : ""),
-      style: {
-        background: row.bg,
-        borderTop: row.borderT,
-        borderBottom: row.borderB
-      }
-    },
-    [gutter, el("div", { class: "row-body", style: { borderLeftColor: row.gutterRule } }, [body])]
-  );
+function renderCase(row, accent) {
+  const detail = state.details.get(row.id);
+  const raw = state.tasks.find(task => task.id === row.id);
+  const terminal = row.ready || row.failed || row.done;
+  warnCapabilityDrift(row);
+  const request = el("div", { class: "case-request" }, [
+    el("div", { class: "eyebrow", text: "Original request / " + two(row.id) }),
+    el("div", { class: "case-brief", "data-text-reader": "brief-" + row.id, "data-reader-scroll": "brief-" + row.id, tabindex: "0",
+      "data-focus-key": "brief-" + row.id }, [richBody(row.brief)]),
+    row.briefTruncated ? el("div", { class: "brief-truncated", text: "Excerpt on this device. Read the full request on the host." }) : null,
+    el("div", { class: "case-agent" }, [row.node, row.clockOrigin != null ? elapsedClock(row, "", " · ") : null])
+  ]);
+  const canCancel = row.running || raw?.runs?.at(-1)?.blockedOn?.live || (row.done && raw?.runs?.at(-1)?.outcome === "working");
+  const main = el("div", { class: "case-outcome" }, [
+    terminal ? renderResult(row, detail) : row.halted ? renderHalt(row, accent) : el("div", {}, [
+      el("div", { class: "eyebrow", text: row.stateLabel }), el("p", { class: "running-phase", text: row.arg || row.sub }), renderTrack(row, accent)
+    ]),
+    canCancel ? cancelButton(row.id) : null,
+    detail?.checkout?.mode === "isolated" ? el("div", { class: "checkout-notice" }, inlineEls(parseInline(detail.appliedTree ? "Saved isolated result applied to the original workspace." : "Result lives in an isolated checkout. Review the saved patch; use `2f apply` on its host to transfer changes."))) : null
+  ]);
+  const activity = [
+    row.halted ? renderTrack(row, accent) : null,
+    row.routed ? el("p", { class: "routed-why", text: "Routed to " + row.routed.provider + " · " + row.routed.reason }) : null,
+    renderCapabilityNote(row), renderSections(row), renderProvenance(row, accent),
+    detail?.runs ? renderRunsSection(detail, row, accent) : null
+  ].filter(Boolean);
+  return el("section", { class: "case", "aria-label": "Task " + row.id + ": " + row.title }, [
+    el("div", { class: "case-columns" }, [request, main]), renderNoteLine(row),
+    terminal ? fullReport(row, detail) : null,
+    activity.length ? disclosure("run-details-" + row.id, "Activity & run history", activity) : null
+  ]);
 }
 
 // --- chrome ----------------------------------------------------------------
 
-// A count and its label are two rungs of the ladder, never one: the count
-// carries the value, the label only names what is being counted. Painting
-// both with the count's colour is what made NEEDS YOU shout at zero.
-function counter(value, label, color, labelColor, extraClass = "") {
-  return el("div", { class: "counter " + extraClass }, [
-    el("div", { class: "counter-n", style: { color }, text: value }),
-    el("div", { class: "counter-k", style: { color: labelColor }, text: label })
+function journalCounts(ledger) {
+  return el("div", { class: "journal-counts", "aria-label": "Task counts" }, [
+    ...[["working", "working"], ["needs_you", "need you"], ["ready", "ready"], ["failed", "failed"]]
+      .filter(([status]) => ledger.counts[status] || status === "working" || status === "ready")
+      .map(([status, label]) => el("span", { class: "total-" + status }, [
+        el("b", { text: two(ledger.counts[status]) }), " " + label
+      ]))
   ]);
 }
 
@@ -1873,6 +1898,16 @@ function renderThemeControl(scope) {
     })));
 }
 
+function renderTextSizeControl(scope) {
+  const select = el("select", {
+    "data-text-size-control": "", "data-focus-key": "text-size-" + scope
+  }, window.workTheme.textSizes.map(value => el("option", {
+    value, text: value[0].toUpperCase() + value.slice(1)
+  })));
+  select.value = window.workTheme.textSize;
+  return el("label", { class: "text-size-control" }, [el("span", { text: "Text size" }), select]);
+}
+
 function renderAppearanceSettings(scope) {
   const notify = renderNotifyControl();
   notify.setAttribute("data-focus-key", "notify-" + scope);
@@ -1884,13 +1919,14 @@ function renderAppearanceSettings(scope) {
       else if (state.appearanceOpen === scope) state.appearanceOpen = null;
     }
   }, [
-    el("summary", { class: "appearance-toggle", "data-focus-key": "settings-" + scope, title: "Theme, sound and notifications" }, [
+    el("summary", { class: "appearance-toggle", "data-focus-key": "settings-" + scope, title: "Theme, text size, sound and notifications" }, [
       "Settings", el("span", { class: "appearance-toggle-mark", "aria-hidden": "true", text: "+" })
     ]),
     el("div", { class: "appearance-panel" }, [
       el("div", { class: "appearance-k", text: "THEME" }),
       renderThemeControl(scope),
       el("p", { class: "appearance-hint", text: "System follows your device’s appearance." }),
+      renderTextSizeControl(scope),
       el("div", { class: "appearance-alerts" }, [
         el("button", {
           type: "button", class: "setting", "data-focus-key": "sound-" + scope,
@@ -1903,47 +1939,27 @@ function renderAppearanceSettings(scope) {
   ]);
 }
 
-function renderChrome(ledger, accent) {
-  const now = new Date();
-  const clock = [now.getHours(), now.getMinutes(), now.getSeconds()].map(two).join(":");
-  const needsColor = ledger.counts.needs_you ? accent : "#a8b3bc";
-  const needsLabelColor = ledger.counts.needs_you ? accent : "#9aa6b0";
-  const clockCounter = counter(clock, "TODAY", "#c3ccd3", "#9aa6b0", "clock");
-  clockNode = clockCounter.querySelector(".counter-n");
-  let slashClass = "brand-slash";
-  let slashDelay = null;
-  if (state.pulse) {
-    const elapsed = Date.now() - state.pulse.at;
-    if (elapsed < PULSE_MS[state.pulse.type]) {
-      slashClass += state.pulse.type === "needs_you" ? " slash-split" : " slash";
-      slashDelay = "-" + elapsed + "ms";
-    } else state.pulse = null;
-  }
-  return el("div", { class: "chrome" }, [
-    el("div", { class: "chrome-inner" }, [
-      el("div", { class: "brand" }, [
-        el("span", { class: "brand-mark", text: "0x2F" }),
-        el("span", { class: slashClass, style: slashDelay ? { animationDelay: slashDelay } : {}, text: "/" }),
-        el("div", { class: "workspace-identity" }, [
-          el("div", { class: "workspace-heading" }, [
-            el("span", { class: "brand-workspace", title: state.workspace?.path || "", text: state.workspace?.label || "WORKSPACE" }),
-            el("span", { class: "brand-scope", text: state.remote ? "REMOTE" : "LOCAL" })
-          ]),
-          el("div", { class: "workspace-runtime" }, [
-            el("span", { class: "runtime-dot" + (state.connected ? "" : " off") }),
-            el("span", { class: "runtime-host", title: state.node || location.host, text: state.node || location.host })
-          ])
-        ])
-      ]),
-      el("div", { class: "counters" }, [
-        counter(ledger.countNeeds, "NEEDS YOU", needsColor, needsLabelColor),
-        counter(ledger.countWorking, "WORKING", "#f2f5f7", "#a8b3bc"),
-        counter(ledger.countReady, "READY", "#f2f5f7", "#a8b3bc"),
-        clockCounter
-      ]),
-      renderAppearanceSettings("desktop")
-    ])
-  ]);
+function connectionLabel() {
+  const mode = state.remote || remoteState ? "Remote" : "Local";
+  return mode + " · " + (state.remote && !state.macOnline ? "Host offline" : state.connected ? "Connected" : !state.loaded && !state.loadError ? "Connecting…" : "Disconnected");
+}
+
+function brandMark() {
+  const pulse = state.pulse;
+  const elapsed = pulse ? Date.now() - pulse.at : Infinity;
+  const active = pulse && elapsed < PULSE_MS[pulse.type];
+  return el("img", { class: "identity-mark" + (active ? " pulse-mark" : ""),
+    style: active ? { animationDelay: "-" + elapsed + "ms" } : null, src: "/app/brand/mark.svg", alt: "" });
+}
+
+function renderChrome() {
+  return el("header", { class: "chrome" }, [el("div", { class: "chrome-inner" }, [
+    el("div", { class: "brand" }, [brandMark(), el("b", { class: "brand-mark", text: "0x2F" }),
+      el("span", { class: "brand-divider", text: "/" }),
+      el("span", { class: "brand-workspace", title: state.workspace?.path || "", text: state.workspace?.label || "Workspace" })]),
+    el("span", { class: "connection", title: state.node ?? "", text: connectionLabel(), "data-online": String(state.connected && (!state.remote || state.macOnline)) }),
+    renderAppearanceSettings("desktop")
+  ])]);
 }
 
 // The shortcut bar, as key/label pairs. Kept as data so the two rungs can
@@ -2053,6 +2069,8 @@ function buildComposer() {
       Math.min(input.scrollHeight, Math.min(320, Math.round(window.innerHeight * 0.4))) + "px";
   }
 
+  document.addEventListener("work-text-size", () => { if (input.isConnected) autosize(); });
+
   // Every visual in the composer is a pure function of {text, refining,
   // refineOriginal, dirtySinceRefine, refineError, viewport width} -- this
   // recomputes all of it. Called after every state change instead of each
@@ -2118,7 +2136,6 @@ function buildComposer() {
     if (refineButton) refineButton.disabled = refining;
     if (startButton) startButton.disabled = refining || creating || !state.loaded;
 
-    input.style.fontSize = "16px";
     input.style.color = narrow ? (refining ? "var(--muted)" : "var(--ink)") : refining ? "#7d8892" : "#f2f5f7";
     if (narrow !== previousNarrow) { autosize(); previousNarrow = narrow; }
 
@@ -2181,7 +2198,7 @@ function buildComposer() {
       flash(error.message);
       return;
     } finally { creating = false; syncComposer(); }
-    await reloadTasks();
+    await refreshAfterAction();
   }
 
   // BRIEF: send the composer's current text to the refinement service and
@@ -2438,7 +2455,7 @@ function renderSoundDemo() {
 // --- render loop -----------------------------------------------------------
 
 let scrollTop = 0;
-let clockNode = null;
+
 
 function currentLedger(now = Date.now()) {
   return projectLedger(state.tasks, Object.fromEntries(state.eventsByTask), {
@@ -2507,7 +2524,45 @@ function keepFocus() {
   };
 }
 
+// A live snapshot can replace a result while the reader is copying it. Keep
+// both selection endpoints only when the selected passage is still identical.
+function keepTextSelection() {
+  const selection = document.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) return () => {};
+  const range = selection.getRangeAt(0);
+  const parent = range.commonAncestorContainer;
+  const reader = (parent.nodeType === Node.ELEMENT_NODE ? parent : parent.parentElement)?.closest("[data-text-reader]");
+  if (!reader) return () => {};
+  const prefix = range.cloneRange();
+  prefix.selectNodeContents(reader);
+  prefix.setEnd(range.startContainer, range.startOffset);
+  const start = prefix.toString().length;
+  const text = range.toString();
+  const backward = selection.anchorNode === range.endContainer && selection.anchorOffset === range.endOffset;
+  const key = reader.dataset.textReader;
+  return () => {
+    if (reader.isConnected) return;
+    const node = Array.from(document.querySelectorAll("[data-text-reader]")).find(el => el.dataset.textReader === key && !el.closest("[inert]"));
+    if (!node || node.textContent.slice(start, start + text.length) !== text) return;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let offset = 0, first;
+    while (walker.nextNode()) {
+      const current = walker.currentNode;
+      const end = offset + current.length;
+      if (!first && start <= end) first = [current, start - offset];
+      if (first && start + text.length <= end) {
+        const last = [current, start + text.length - offset];
+        selection.setBaseAndExtent(...(backward ? last : first), ...(backward ? first : last));
+        return;
+      }
+      offset = end;
+    }
+  };
+}
+
 function render() {
+  if (composing) return;
+  const restoreSelection = keepTextSelection();
   traceObserver.disconnect();
   tracePainters.clear();
   const restoreReaders = keepReaderPositions();
@@ -2517,41 +2572,39 @@ function render() {
   if (isMobileWidth()) {
     renderMobile();
     connectTraces();
+    restoreSelection();
     return;
   }
 
   const shell = document.getElementById("shell");
   const accent = COLORS.accent;
   const ledger = currentLedger();
-  const live = new Set(ledger.rows.map(r => r.id));
-  for (const id of onScreen) if (!live.has(id)) onScreen.delete(id);
-
   const previousScroll = document.querySelector(".scroll");
   if (previousScroll) scrollTop = previousScroll.scrollTop;
   const restoreFocus = keepFocus();
-
-  const head = el("div", { class: "head" }, [
-    el("div", { class: "head-gutter", text: "/" }),
-    el("div", { class: "head-cols" }, [
-      el("span", { text: "TASK" }),
-      el("div", { class: "head-right" }, [
-        el("span", { class: "head-exec", text: "EXECUTION" }),
-        el("span", { class: "head-state", text: "STATE" })
-      ])
-    ])
+  const rows = filteredRows(ledger);
+  const active = rows.find(row => row.id === state.openId) ?? (!state.search && state.openId === null ? rows.find(row => row.halted) : null);
+  const search = el("input", { type: "search", class: "journal-search", placeholder: "Search tasks", "aria-label": "Search tasks",
+    "data-focus-key": "task-search", onInput: event => { state.search = event.target.value; render(); } });
+  search.value = state.search;
+  const newTask = el("button", { class: "new-task", type: "button", "data-focus-key": "new-task",
+    text: state.showComposer ? "Close draft" : "+ New task", "aria-expanded": String(state.showComposer),
+    onClick: () => { state.showComposer = !state.showComposer; render(); if (state.showComposer) composerInput?.focus(); }
+  });
+  const journal = el("div", { class: "journal", "data-reader-scroll": "journal" }, [
+    el("div", { class: "journal-head", "aria-hidden": "true" }, ["ID", "Task", "Execution", "State"].map(text => el("span", { text }))),
+    ...rows.map(row => renderRow(row, active?.id === row.id))
   ]);
-
-  const sheet = el("div", { class: "sheet" }, [
-    head,
-    ...(ledger.rows.length
-      ? ledger.rows.map(row => renderRow(row, accent))
-      : [state.loaded ? el("div", { class: "empty" }, [
-          el("p", { class: "empty-title", text: "No tasks yet" }),
-          el("p", { text: "Describe a task below to start work on this host." })
-        ]) : renderWorkspaceStatus()]),
-    el("div", { style: { height: "56px" } })
+  const empty = !state.loaded ? renderWorkspaceStatus() : el("div", { class: "empty" }, [
+    el("p", { class: "empty-title", text: state.search ? "No matching tasks" : "No tasks yet" }),
+    el("p", { text: state.search ? "Try another title, task ID or state." : "Choose New task to write your first request." })
   ]);
-
+  const sheet = el("main", { class: "sheet" }, [
+    el("div", { class: "journal-toolbar" }, [
+      el("h1", { text: "Tasks" }), journalCounts(ledger), el("div", { class: "journal-tools" }, [search, newTask])
+    ]),
+    rows.length ? journal : empty, active ? renderCase(active, accent) : null
+  ]);
   const scroll = el("div", { class: "scroll" }, [sheet]);
 
   if (!composerNode) composerNode = buildComposer();
@@ -2574,9 +2627,9 @@ function render() {
     );
   }
   parts.push(
-    renderChrome(ledger, accent),
+    renderChrome(),
     scroll,
-    composerNode,
+    state.showComposer ? composerNode : null,
     ...(SOUND_DEMO ? [renderSoundDemo()] : []),
     ...(state.flash ? [el("div", { class: "flash", text: state.flash })] : [])
   );
@@ -2586,27 +2639,26 @@ function render() {
   scroll.scrollTop = scrollTop;
   restoreReaders();
   restoreFocus();
+  restoreSelection();
 }
 
-function renderClock() {
-  const now = new Date();
-  if (clockNode) {
-    clockNode.textContent = [now.getHours(), now.getMinutes(), now.getSeconds()].map(two).join(":");
-  }
-}
-
-// The expanded row shows the task's written result, which lives outside the
+// The selected task's reader shows its written result, which lives outside the
 // event log (getWork reads result.md). Fetch it lazily for the open task.
 state.details = new Map();
 state.detailErrors = new Map();
 async function ensureDetail(id) {
   if (id === null || id === undefined) return;
+  const reads = state.detailReads ??= new Map();
+  const request = Symbol();
+  reads.set(id, request);
   if (state.detailErrors.delete(id)) render();
   try {
     const detail = await api("/api/tasks/" + id);
+    if (reads.get(id) !== request) return;
     state.details.set(id, detail);
     render();
   } catch (error) {
+    if (reads.get(id) !== request) return;
     state.detailErrors.set(id, error.message || "Check the connection and try again.");
     render();
   }
@@ -2614,8 +2666,13 @@ async function ensureDetail(id) {
 
 // --- keyboard --------------------------------------------------------------
 
+function filteredRows(ledger) {
+  const query = state.search.trim().toLowerCase();
+  return query ? ledger.rows.filter(row => [row.num, row.brief, row.title, row.stateLabel].some(text => String(text).toLowerCase().includes(query))) : ledger.rows;
+}
+
 function visibleRows() {
-  return currentLedger().rows;
+  return filteredRows(currentLedger());
 }
 
 function onKeyDown(event) {
@@ -2639,13 +2696,18 @@ function onKeyDown(event) {
     }
     return;
   }
-  if (target?.closest?.("button, summary")) return;
+  if (isMobileWidth() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  const focusedRow = target?.closest?.(".journal-row");
+  if (!focusedRow && target?.closest?.("button, summary")) return;
   const inField =
     target &&
     (target.tagName === "INPUT" ||
       target.tagName === "TEXTAREA" ||
       target.tagName === "SELECT");
   if (inField) {
+    if (target.classList.contains("journal-search") && event.key === "Escape") {
+      state.search = ""; render(); return;
+    }
     if (event.key === "Escape") {
       target.blur();
       state.openId = null;
@@ -2655,28 +2717,35 @@ function onKeyDown(event) {
   }
 
   const rows = visibleRows();
-  const index = Math.max(0, rows.findIndex(r => r.id === state.selectedId));
-  const row = rows[index];
+  const focusedId = focusedRow ? Number(focusedRow.dataset.focusKey.slice(9)) : state.selectedId;
+  const index = rows.findIndex(r => r.id === focusedId);
+  const row = rows.find(item => item.id === focusedId);
 
   if (event.key === "j" || event.key === "ArrowDown") {
     event.preventDefault();
     const next = rows[Math.min(rows.length - 1, index + 1)];
     if (next) {
       state.selectedId = next.id;
+      if (state.openId !== null) { state.openId = next.id; ensureDetail(next.id); }
       render();
+      document.querySelector('[data-focus-key="task-row-' + next.id + '"]')?.focus();
     }
   } else if (event.key === "k" || event.key === "ArrowUp") {
     event.preventDefault();
     const next = rows[Math.max(0, index - 1)];
     if (next) {
       state.selectedId = next.id;
+      if (state.openId !== null) { state.openId = next.id; ensureDetail(next.id); }
       render();
+      document.querySelector('[data-focus-key="task-row-' + next.id + '"]')?.focus();
     }
   } else if (event.key === "Enter") {
     event.preventDefault();
-    if (state.selectedId !== null) toggleOpen(state.selectedId);
+    if (row) toggleOpen(row.id);
   } else if (event.key === "/") {
     event.preventDefault();
+    state.showComposer = true;
+    render();
     composerInput?.focus();
   } else if (event.key === "Escape") {
     state.openId = null;
@@ -2700,15 +2769,19 @@ function onKeyDown(event) {
 
 // --- live stream -----------------------------------------------------------
 
+let localEventSource = null;
 async function connect() {
   if (remoteState) await remoteReady;
   if (remoteClient) {
     remoteConnect();
     return;
   }
+  localEventSource?.close();
   const source = new EventSource("/api/events");
+  localEventSource = source;
 
   source.addEventListener("open", () => {
+    if (source !== localEventSource) return;
     state.connected = true;
     // Reconnects re-read state: a dropped stream may have lost deltas, and
     // the tailer never replays. Current state + live deltas, never guesses.
@@ -2716,6 +2789,7 @@ async function connect() {
   });
 
   source.addEventListener("error", () => {
+    if (source !== localEventSource) return;
     state.connected = false;
     render();
   });
@@ -2731,9 +2805,7 @@ async function connect() {
       const added = recordEvent(event);
       policy.observe(event);
       if (STATE_EVENTS.has(event.type)) {
-        reloadTasks()
-          .then(() => ensureDetail(state.openId))
-          .catch(() => {});
+        reloadTasks().catch(() => {});
       } else if (added) {
         render();
       }
@@ -2751,11 +2823,12 @@ async function remoteConnect() {
   if (remoteStreamAbort) return; // a stream is already up
   const controller = new AbortController();
   remoteStreamAbort = controller;
-  state.connected = true;
   try {
     await remoteClient.events(handleRemoteEnvelope, {
       signal: controller.signal,
       onOpen: () => {
+        state.connected = true;
+        render();
         loadAll().catch(error => flash(error.message));
       }
     });
@@ -2777,9 +2850,7 @@ function handleRemoteEnvelope(plaintext) {
   const added = recordEvent(event);
   policy.observe(event);
   if (STATE_EVENTS.has(event.type)) {
-    reloadTasks()
-      .then(() => ensureDetail(state.openId))
-      .catch(() => {});
+    reloadTasks().catch(() => {});
   } else if (added) {
     render();
   }
@@ -2803,11 +2874,11 @@ function isMobileWidth() {
 const mobile = {
   screen: "overview", // "overview" | "detail"
   detailId: null,
+  glanceId: null,
   closing: false, // Task Detail is mid slide-out (see closeMobileDetail)
   correctionId: null, // task id whose CORRECTION / ADD A CONSTRAINT sheet is open
   offlineSince: null, // Date.now() captured the moment the Mac went unreachable
-  showComposer: false,
-  resultExpanded: new Set() // task ids whose READY result is shown in full
+  showComposer: false
 };
 
 function prefersReducedMotion() {
@@ -2825,8 +2896,7 @@ function hhmm(ts) {
 
 // Task Detail is a real navigation, not a toggle: it plays its 220ms push
 // enter animation once per visit. `mobileDetailMounted` remembers which task
-// id already played it so a live re-render (the elapsed clock, an incoming
-// event) never replays it — the same problem `onScreen` solves for row entry.
+// id already played it so an incoming event never replays the animation.
 let mobileDetailMounted = null;
 
 function openMobileDetail(id) {
@@ -2841,10 +2911,8 @@ function openMobileDetail(id) {
 // Back is an edge swipe or the ‹ ALL WORK line — both call this. It plays a
 // real 180ms slide-out before the Overview takes over. The timer runs
 // independent of the DOM node itself (`mobile.closing` drives the class in
-// renderMobileDetail): the elapsed clock's 1s tick re-renders the whole tree
-// while a task is working, which would otherwise replace the mid-animation
-// node and strand an `animationend` listener on a detached element. Reduced
-// motion skips straight there.
+// renderMobileDetail) so that an event arriving mid-animation cannot strand
+// the completion listener on a detached node. Reduced motion skips the delay.
 function closeMobileDetail() {
   if (mobile.screen !== "detail" || mobile.closing) return;
   const previousId = mobile.detailId;
@@ -2866,10 +2934,13 @@ function closeMobileDetail() {
 function openCorrection(id) {
   mobile.correctionId = id;
   render();
+  document.querySelector(".m-sheet-input")?.focus({ preventScroll: true });
 }
 function closeCorrection() {
+  const id = mobile.correctionId;
   mobile.correctionId = null;
   render();
+  document.querySelector('[data-focus-key="correct-' + id + '"]')?.focus({ preventScroll: true });
 }
 
 // ANSWER & CONTINUE composes the two existing actions: persist the answer
@@ -2907,14 +2978,14 @@ async function submitCorrection(id, { rerun } = {}) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(correction ? { correction: note } : { note })
     });
-    noteInputs.delete(id);
+    if (noteInputs.get(id)?.trim() === note) noteInputs.delete(id);
   } catch (error) {
     flash(error.message);
     return;
   }
   closeCorrection();
   if (rerun) await sendBack(id);
-  else { flash("Note saved for the next run. The current run does not receive it."); await reloadTasks(); }
+  else { flash("Note saved for the next run. The current run does not receive it."); await refreshAfterAction(); }
 }
 
 // A small static trace: the same cells ledger.mjs already computed for this
@@ -2933,13 +3004,12 @@ function renderMobileBar(frozen) {
     el("div", { class: "m-bar-inner" }, [
       el("div", { class: "m-identity" }, [
         el("div", { class: "m-identity-title" }, [
-          el("span", { class: "m-mark", text: "0x2F" }),
+          brandMark(), el("b", { class: "m-mark", text: "0x2F" }),
           el("span", { class: "m-slash", text: "/" }),
           el("span", { class: "m-workspace", title: state.workspace?.path || "", text: state.workspace?.label || "WORKSPACE" })
         ]),
         el("div", { class: "m-identity-runtime" }, [
-          el("span", { class: "m-dot" + (frozen ? " off" : "") }),
-          el("span", { class: "m-host" + (frozen ? " dim" : ""), title: host, text: host.replace(/\.local$/i, "") })
+          el("span", { class: "m-connection", "data-online": String(state.connected && !frozen), title: host, text: connectionLabel() })
         ])
       ]),
       renderAppearanceSettings("overview")
@@ -2947,13 +3017,18 @@ function renderMobileBar(frozen) {
   ]);
 }
 
-function renderMobileOfflineBar() {
-  if (!(state.remote && !state.macOnline)) return null;
+function hostOfflineLabel() {
   const since = mobile.offlineSince;
-  const label = since
+  return since
     ? "HOST OFFLINE · LAST KNOWN " + hhmm(since) + " · " + Math.max(0, Math.round((Date.now() - since) / 60000)) + " MIN AGO"
     : "HOST OFFLINE · LAST KNOWN STATE";
-  return el("div", { class: "m-offline-bar", text: label });
+}
+
+function renderMobileOfflineBar() {
+  if (!state.remote && state.loaded && !state.connected) return el("div", { class: "m-offline-bar", text: "Disconnected · showing last known tasks" });
+  if (state.remote && state.macOnline && !state.connected) return el("div", { class: "m-offline-bar", text: "Disconnected · showing last known tasks" });
+  if (!(state.remote && !state.macOnline)) return null;
+  return el("div", { class: "m-offline-bar", "data-offline-clock": "", text: hostOfflineLabel() });
 }
 
 function renderMobileOverviewToolbar(ledger, frozen) {
@@ -2989,7 +3064,10 @@ function renderMobileDetailToolbar(row, ledger, frozen) {
       el("span", { class: "m-back-badge", text: ledger.counts.needs_you + " NEEDS YOU" })
     );
   }
-  children.push(renderAppearanceSettings("detail"));
+  children.push(el("div", { class: "detail-location" }, [
+    el("span", { class: "detail-project", text: state.workspace?.label || "Workspace" }),
+    el("span", { class: "m-connection", "data-online": String(state.connected && !frozen), text: connectionLabel() })
+  ]), renderAppearanceSettings("detail"));
   const cls = "m-toolbar " + (blue ? "blue" : "quiet") + (frozen ? "" : "");
   return el("div", { class: cls }, children);
 }
@@ -3034,7 +3112,7 @@ function renderMobileAskCard(row, frozen) {
   return el("div", { class: "m-ask" + (frozen ? " frozen" : "") }, [
     el("div", { class: "m-ask-head" }, [
       el("span", { class: "m-ask-kind", text: "NEEDS YOU" }),
-      el("span", { class: "m-ask-t", text: "held " + row.elapsed })
+      elapsedClock(row, "m-ask-t", "held ")
     ]),
     el("div", { class: "m-ask-title" }, inlineEls(parseInline(row.title))),
     row.permLive
@@ -3081,41 +3159,53 @@ function renderMobileAskLine(row, frozen) {
         el("div", { class: "m-ask-line-title" }, inlineEls(parseInline(primaryText))),
         preview ? el("div", { class: "m-ask-line-preview", text: preview }) : null
       ]),
-      el("span", { class: "m-ask-line-t", text: row.elapsed }),
+      elapsedClock(row, "m-ask-line-t"),
       el("span", { class: "m-ask-line-chev", text: "›" })
     ]
   );
 }
 
-function renderMobileWorkingRow(row, frozen) {
-  const a = row.activitySection;
-  const last = a?.recent?.at(-1);
-  let caption;
-  if (last) caption = last.verb + " · " + last.arg;
-  else if (row.note) caption = row.note;
-  else caption = row.arg || "starting execution";
-
-  return el("button", { type: "button", class: "m-row-tap", "data-focus-key": "mobile-task-" + row.id, onClick: () => openMobileDetail(row.id) }, [
-    el("div", { class: "m-row-head" }, [
-      el("span", { class: "m-row-state", text: "WORKING" }),
-      el("span", { class: "m-row-t", text: row.elapsed })
-    ]),
-    el("div", { class: "m-row-title" }, inlineEls(parseInline(row.title))),
-    el("div", { class: "m-row-trace-line" }, [
-      renderMiniLane(row, "m-row-trace", frozen),
-      el("span", { class: "m-row-caption", text: caption })
-    ])
+function renderMobileWorkingRow(row) {
+  const last = row.activitySection?.recent?.at(-1);
+  const caption = last ? last.verb + " · " + last.arg : row.arg || row.sub;
+  return el("button", { type: "button", class: "m-row-tap", "data-state": row.status,
+    "data-focus-key": "mobile-task-" + row.id, onClick: () => openMobileDetail(row.id) }, [
+    el("span", { class: "m-row-title" }, inlineEls(parseInline(row.title))),
+    el("span", { class: "m-row-caption", text: row.num + " · " + caption }),
+    el("span", { class: "journal-state", text: row.stateLabel })
   ]);
 }
 
+function selectMobileResult(row) {
+  mobile.glanceId = row.id;
+  mobile.showComposer = false;
+  if (!state.remote || state.macOnline) ensureDetail(row.id);
+  render();
+}
+
 function renderMobileReadyRow(row) {
-  return el("button", { type: "button", class: "m-row-tap", "data-focus-key": "mobile-task-" + row.id, onClick: () => openMobileDetail(row.id) }, [
-    el("div", { class: "m-row-head" }, [
-      el("span", { class: "m-row-state", text: "READY" }),
-      el("span", { class: "m-row-t", text: row.elapsed })
+  const active = mobile.glanceId === row.id;
+  return el("button", { type: "button", class: "m-row-tap", "data-state": row.status,
+    "aria-pressed": String(active), "data-focus-key": "mobile-task-" + row.id, onClick: () => selectMobileResult(row)
+  }, [
+    el("span", { class: "m-row-title" }, inlineEls(parseInline(row.title))),
+    el("span", { class: "m-row-caption", text: row.num + " · " + row.sub }),
+    el("span", { class: "journal-state", text: row.stateLabel })
+  ]);
+}
+
+function renderMobileGlance(ledger, frozen) {
+  const row = ledger.rows.find(item => item.id === mobile.glanceId && item.ready);
+  if (!row || mobile.showComposer) return null;
+  const snapshot = state.tasks.find(item => item.id === row.id);
+  const detail = state.remote && snapshot?.result ? snapshot : state.details.get(row.id);
+  return el("section", { class: "m-glance", "aria-label": "Selected task " + row.num, "data-reader-scroll": "glance-" + row.id }, [
+    el("div", { class: "glance-caption" }, [
+      el("span", { class: "eyebrow", text: "Task " + row.num }),
+      el("button", { type: "button", class: "glance-link", "data-focus-key": "open-glance-" + row.id,
+        text: "Open task →", onClick: () => openMobileDetail(row.id) })
     ]),
-    el("div", { class: "m-row-title" }, inlineEls(parseInline(row.title))),
-    el("div", { class: "m-row-sub-muted", style: { marginTop: "9px" }, text: row.sub })
+    readingContent(row, detail), renderMobileActionBar(row, frozen)
   ]);
 }
 
@@ -3128,7 +3218,7 @@ function renderMobileFailedRow(row) {
   return el("button", { type: "button", class: "m-row-tap", "data-focus-key": "mobile-task-" + row.id, onClick: () => openMobileDetail(row.id) }, [
     el("div", { class: "m-row-head" }, [
       el("span", { class: "m-row-state", text: isAuth ? "FAILED · SIGN IN NEEDED" : "FAILED" }),
-      el("span", { class: "m-row-t", text: row.elapsed })
+      elapsedClock(row, "m-row-t")
     ]),
     el("div", { class: "m-row-title" }, inlineEls(parseInline(row.title))),
     el("div", {
@@ -3164,14 +3254,16 @@ function renderMobileOverview(ledger, frozen) {
     for (const row of needs.slice(1)) items.push(renderMobileAskLine(row, frozen));
   }
   for (const row of rest) {
-    if (row.running) items.push(renderMobileWorkingRow(row, frozen));
+    if (row.running) items.push(renderMobileWorkingRow(row));
     else if (row.ready) items.push(renderMobileReadyRow(row));
     else if (row.failed) items.push(renderMobileFailedRow(row));
   }
   if (closed.length) {
-    items.push(
-      el("div", { class: "m-closed-line", text: closed.length + " CLOSED TODAY" })
-    );
+    items.push(disclosure("mobile-closed", closed.length + " closed", closed.map(row =>
+      el("button", { type: "button", class: "m-row-tap", "data-focus-key": "mobile-task-" + row.id,
+        onClick: () => openMobileDetail(row.id) }, [el("span", { class: "m-row-title", text: row.title }),
+        el("span", { class: "m-row-caption", text: row.num + " · " + row.stateLabel })])
+    )));
   }
 
   if (!items.length) {
@@ -3251,31 +3343,10 @@ function renderMobileCommandsBox(row, first) {
   ]);
 }
 
-// Real result text, paragraph-truncated to the first three with a disclosure
-// that expands to the rest — never a fade, always a rule and a count.
 function renderMobileResult(row, detail) {
-  if (!detail) return renderDetailPending(row.id);
-  const text = (detail?.result && detail.result.trim()) || (row.error ? row.error : "");
-  if (!text) return el("div", { class: "band-pending", style: { color: COLORS.muted, marginTop: "11px" }, text: "no written result" });
-  const blocks = parseRich(text);
-  const expanded = mobile.resultExpanded.has(row.id);
-  let previewEnd = Math.min(3, blocks.length);
-  // A preview must not strand a heading without the text it introduces.
-  while (previewEnd < blocks.length && blocks[previewEnd - 1]?.type === "heading") previewEnd++;
-  const bodyId = "mobile-written-result-" + row.id;
-  const body = el("div", { class: "m-dresult", id: bodyId }, (expanded ? blocks : blocks.slice(0, previewEnd)).map(richBlock));
-  const disclosure = blocks.length > previewEnd ? el("button", {
-    type: "button", class: "m-disclosure", "data-focus-key": "full-result-" + row.id,
-    "aria-expanded": String(expanded), "aria-controls": bodyId,
-    onClick: () => {
-      if (mobile.resultExpanded.has(row.id)) mobile.resultExpanded.delete(row.id);
-      else mobile.resultExpanded.add(row.id);
-      render();
-    },
-    text: expanded ? "show short preview ↑" : "read full result ↓"
-  }) : null;
-  // The toggle stays in place while content expands, retaining keyboard focus.
-  return el("div", {}, [disclosure, body, renderCheckEvidence(row, detail)].filter(Boolean));
+  const snapshot = state.tasks.find(task => task.id === row.id);
+  const current = state.remote && snapshot?.result ? { ...detail, result: snapshot.result } : detail;
+  return el("div", {}, [readingContent(row, current), fullReport(row, current)]);
 }
 
 // THIS TASK SO FAR — a multi-run Task's own history as lines, each earlier
@@ -3380,14 +3451,14 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
   parts.push(
     el("div", { class: "m-dtitle-row" }, [
       el("span", { class: "m-dstate " + stateCls, text: stateLabel }),
-      el("span", { class: "m-dt", text: row.elapsed })
+      elapsedClock(row, "m-dt")
     ])
   );
   parts.push(el("h1", { class: "m-dtitle" }, inlineEls(parseInline(row.title))));
   // The user's own words, under the derived heading — the same component the
   // desktop detail uses, and the reason a long brief is never lost on the
   // phone (the relay carries it in full; see src/relay/project.mjs).
-  parts.push(renderBrief(row));
+  if (!row.ready && !row.done) parts.push(renderBrief(row));
   if ((detail?.checkout?.mode ?? detail?.workspaceMode) === "isolated") parts.push(el("div", { class: "checkout-notice" }, inlineEls(parseInline("Result lives in an isolated checkout on this host. Review `2f changes` before `2f apply` transfers it to the original workspace."))));
 
   if (row.trace) {
@@ -3410,7 +3481,7 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
         parts.push(
           el("div", { class: "m-dsection first" }, [
             el("div", { class: "m-dresult", style: { marginTop: 0, color: "#5c6771" }, text: "permission target" }),
-            el("div", { class: "m-dtitle", style: { fontSize: "19px", marginTop: "8px" }, text: row.permPath }),
+            el("div", { class: "m-dtitle", style: { fontSize: "1.0625rem", marginTop: "8px" }, text: row.permPath }),
             row.permWhy ? el("div", { class: "m-dlimit", text: row.permWhy }) : null
           ])
         );
@@ -3429,7 +3500,7 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
       );
     } else {
       const last = row.activitySection?.recent?.at(-1);
-      if (last) parts.push(el("div", { class: "m-dmeta", style: { marginTop: "16px", fontSize: "14.5px", letterSpacing: "-.008em", color: COLORS.ink }, text: last.verb + " · " + last.arg }));
+      if (last) parts.push(el("div", { class: "m-dmeta", style: { marginTop: "16px", fontSize: ".875rem", letterSpacing: "-.008em", color: COLORS.ink }, text: last.verb + " · " + last.arg }));
       const total = (row.activitySection?.earlier ?? 0) + (row.activitySection?.recent?.length ?? 0);
       parts.push(el("div", { class: "m-dmeta", text: providerDisplayName(row.providerId) + (total ? " · " + total + " EVENTS" : "") }));
     }
@@ -3438,7 +3509,8 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
     parts.push(renderMobileCommandsBox(row));
     parts.push(renderMobileRunHistory(row, detail, accent));
   } else if (row.ready) {
-    parts.push(el("div", { class: "m-dsection first" }, [el("div", { class: "m-dsection-k strong", text: "RESULT" }), renderMobileResult(row, detail)]));
+    parts.push(el("div", { class: "m-dsection first" }, [renderMobileResult(row, detail)]));
+    if (row.briefBody || row.briefTruncated) parts.push(disclosure("mobile-request-" + row.id, "Original request", [renderBrief(row)]));
     parts.push(renderMobileFilesBox(row));
     parts.push(renderMobileCommandsBox(row));
     // PROVENANCE / BEFORE THE STOP: renderProvenance already labels itself
@@ -3458,12 +3530,12 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
     parts.push(
       el("div", { class: "m-dsection first" }, [
         el("div", { class: "m-dsection-k strong", text: "AUTHENTICATION" }),
-        el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: "14.5px", color: COLORS.ink }, text: copy.sentence }),
+        el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: ".875rem", color: COLORS.ink }, text: copy.sentence }),
         copy.hintLabel
-          ? el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: "11px", letterSpacing: ".14em", color: COLORS.muted }, text: copy.hintLabel })
+          ? el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: "var(--text-label)", letterSpacing: ".14em", color: COLORS.muted }, text: copy.hintLabel })
           : null,
         copy.hint ? el("div", { class: "m-dpre", style: { marginTop: "6px" }, text: copy.hint }) : null,
-        el("div", { class: "m-dmeta", style: { marginTop: "12px", fontSize: "13px" }, text: copy.instruction })
+        el("div", { class: "m-dmeta", style: { marginTop: "12px", fontSize: ".8125rem" }, text: copy.instruction })
       ].filter(Boolean))
     );
     parts.push(
@@ -3478,7 +3550,7 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
     }
     parts.push(renderMobileRunHistory(row, detail, accent));
   } else if (row.failed) {
-    parts.push(el("div", { class: "m-dmeta", style: { marginTop: "14px", fontSize: "12.5px" }, text: "Run stopped. The Task is still open — nothing was reverted." }));
+    parts.push(el("div", { class: "m-dmeta", style: { marginTop: "14px", fontSize: ".8125rem" }, text: "Run stopped. The Task is still open — nothing was reverted." }));
     parts.push(
       el("div", { class: "m-dsection first" }, [
         el("div", { class: "m-dsection-k strong", text: "STOPPED AT" }),
@@ -3495,7 +3567,8 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
     }
     parts.push(renderMobileRunHistory(row, detail, accent));
   } else if (row.done) {
-    parts.push(el("div", { class: "m-dsection first" }, [el("div", { class: "m-dsection-k strong", text: "RESULT" }), renderMobileResult(row, detail)]));
+    parts.push(el("div", { class: "m-dsection first" }, [renderMobileResult(row, detail)]));
+    if (row.briefBody || row.briefTruncated) parts.push(disclosure("mobile-request-" + row.id, "Original request", [renderBrief(row)]));
   }
 
   parts.push(renderNextHarness(row));
@@ -3567,8 +3640,8 @@ function buildMobileActionBar(row) {
       acceptBtn.disabled = true;
       accept(row.id).finally(() => render());
     });
-    const correctBtn = el("button", { class: "m-abar-btn m-abar-secondary", text: "Correct" });
-    correctBtn.addEventListener("click", () => openCorrection(row.id));
+    const correctBtn = el("button", { class: "m-abar-btn m-abar-secondary", "data-focus-key": "correct-" + row.id, text: "Correct" });
+    correctBtn.addEventListener("click", () => { if (mobile.screen !== "detail") openMobileDetail(row.id); openCorrection(row.id); });
     return el("div", { class: "m-abar" }, [el("div", { class: "m-abar-row" }, [acceptBtn, correctBtn])]);
   }
   if (row.failed && row.failureKind === "auth") {
@@ -3611,10 +3684,13 @@ function buildMobileActionBar(row) {
 // run; it is not delivered into the current provider session.
 function renderMobileCorrectionSheet(row, frozen) {
   if (mobile.correctionId !== row.id) return null;
+  const sheetKey = [row.id, row.status, frozen].join("-");
+  const mounted = document.querySelector('[data-correction-sheet="' + sheetKey + '"]');
+  if (mounted) return mounted;
   const rerunable = row.ready || row.failed;
   const saved = noteInputs.get(row.id) ?? "";
   const textarea = el("textarea", {
-    class: "m-sheet-input",
+    class: "m-sheet-input", "aria-label": rerunable ? "Correction" : "Constraint",
     rows: 3,
     placeholder: rerunable ? "the approach is right, but…" : "a constraint for the next run…",
     "data-focus-key": "m-correction-" + row.id
@@ -3643,7 +3719,7 @@ function renderMobileCorrectionSheet(row, frozen) {
     acts.push(saveOnlyBtn);
   }
 
-  return el("div", {}, [
+  return el("div", { "data-correction-sheet": sheetKey }, [
     el("div", { class: "m-sheet-overlay", onClick: closeCorrection }),
     el("div", { class: "m-sheet" }, [
       el("div", { class: "m-sheet-head" }, [
@@ -3678,7 +3754,7 @@ function renderMobileDetail(ledger, accent, frozen) {
     el("div", { class: "m-sticky-inner" }, [
       el("span", { class: "m-sticky-state", text: row.stateLabel }),
       el("span", { class: "m-sticky-title", text: row.title }),
-      el("span", { class: "m-sticky-t", text: row.elapsed })
+      elapsedClock(row, "m-sticky-t")
     ])
   ]);
 
@@ -3719,7 +3795,7 @@ function renderMobile() {
   const restoreReaders = keepReaderPositions();
   const shell = document.getElementById("shell");
   shell.className = "mobile";
-  const frozen = state.remote && !state.macOnline;
+  const frozen = !navigator.onLine || (state.remote ? !state.macOnline || !state.connected : state.loaded && !state.connected);
   const now = frozen && mobile.offlineSince ? mobile.offlineSince : Date.now();
   const ledger = currentLedger(now);
 
@@ -3759,6 +3835,7 @@ function renderMobile() {
       bar,
       overviewToolbar,
       overview,
+      detail ? null : renderMobileGlance(ledger, frozen),
       detail,
       state.flash ? el("div", { class: "flash", text: state.flash }) : null
     ]);
@@ -3824,6 +3901,20 @@ window.addEventListener("pointerup", event => {
 
 // --- boot ------------------------------------------------------------------
 
+let composing = false;
+document.addEventListener("compositionstart", () => { composing = true; });
+document.addEventListener("compositionend", () => { composing = false; queueMicrotask(render); });
+window.addEventListener("offline", () => {
+  localEventSource?.close();
+  localEventSource = null;
+  state.connected = false;
+  if (state.remote) state.macOnline = false;
+  render();
+});
+window.addEventListener("online", () => {
+  checkStatus();
+  if (!remoteClient) connect();
+});
 window.addEventListener("keydown", onKeyDown);
 window.addEventListener("resize", onViewportResize);
 // Prime audio after the first real interaction (autoplay policy): a context
@@ -3832,12 +3923,28 @@ window.addEventListener("resize", onViewportResize);
 window.addEventListener("pointerdown", () => slash.unlock(), { once: true });
 window.addEventListener("keydown", () => slash.unlock(), { once: true });
 
-// The chrome clock ticks every second. A full re-render happens only while
-// something is actually running, so an idle ledger stays still.
-setInterval(() => {
-  if (state.tasks.some(t => t.status === "working")) render();
-  else renderClock();
-}, 1000);
+function elapsedClock(row, className, prefix = "") {
+  return el("span", { class: className, "data-clock-origin": row.clockOrigin, "data-clock-prefix": prefix, text: prefix + row.elapsed });
+}
+
+// Only clocks and coarse live traces change between events. Keep readers,
+// controls and text selections mounted while someone is using the page.
+function updateClocks() {
+  if (!state.connected || (state.remote && !state.macOnline)) {
+    for (const node of document.querySelectorAll("[data-offline-clock]")) {
+      const label = hostOfflineLabel();
+      if (node.textContent !== label) node.textContent = label;
+    }
+    return;
+  }
+  const now = Date.now();
+  for (const node of document.querySelectorAll("[data-clock-origin]")) {
+    const text = node.dataset.clockPrefix + fmtDuration((now - Number(node.dataset.clockOrigin)) / 1000);
+    if (node.textContent !== text) node.textContent = text;
+  }
+  for (const node of document.querySelectorAll("[data-live-trace]")) tracePainters.get(node)?.(node.clientWidth);
+}
+setInterval(updateClocks, 1000);
 
 render();
 // Remote mode (the relay serves this page) polls /api/status so the Mac's

@@ -2,27 +2,41 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>0x2F · pair</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Pair device · 0x2F</title>
+<link rel="icon" href="/app/brand/mark.svg" type="image/svg+xml" />
 <script src="/app/theme.js"></script>
 <link rel="stylesheet" href="/app/pair.css" />
 <link rel="stylesheet" href="/app/theme.css" />
 </head>
-<body>
+<body class="pair-page">
+<header class="pair-header"><img src="/app/brand/mark.svg" alt="" /><b>0x2F</b><span>/</span> Runtime</header>
 <main class="pair-card">
+  <p class="eyebrow">Remote access</p>
+  <h1>Pair this device</h1>
+  <p class="pair-hint" id="pair-help">Run <code>2f pair</code> on your host. Open its link on this device and enter the code to see your tasks.</p>
+  <form id="pair-form">
+    <label for="code">PAIRING CODE</label>
+    <input id="code" class="pair-input" aria-describedby="pair-help status" autocomplete="off" spellcheck="false" autocapitalize="characters" enterkeyhint="go" />
+    <button id="go" type="submit" class="pair-btn">Pair device <span aria-hidden="true">→</span></button>
+    <p id="status" class="pair-status" role="status" aria-live="polite"></p>
+  </form>
   <div class="pair-appearance">
-    <div class="appearance-k">THEME</div>
+    <div class="appearance-k">Theme</div>
     <div class="theme-control" role="group" aria-label="Theme">
       <button type="button" class="theme-option" data-theme-option="light" aria-label="Light" aria-pressed="false">Light</button>
       <button type="button" class="theme-option" data-theme-option="dark" aria-label="Dark" aria-pressed="false">Dark</button>
       <button type="button" class="theme-option" data-theme-option="system" aria-label="System" aria-pressed="true">System</button>
     </div>
+    <label class="text-size-control">
+      <span>Text size</span>
+      <select data-text-size-control>
+        <option value="small">Small</option>
+        <option value="medium" selected>Medium</option>
+        <option value="large">Large</option>
+      </select>
+    </label>
   </div>
-  <div class="pair-k">0X2F / PAIR</div>
-  <div class="pair-hint">Enter the pairing code from <b>2f pair</b> on your execution host.</div>
-  <input id="code" class="pair-input" aria-label="Pairing code" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="PAIRING CODE" />
-  <button id="go" class="pair-btn">PAIR</button>
-  <div id="status" class="pair-status"></div>
 </main>
 <script type="module" src="/app/pair.mjs"></script>
 </body>

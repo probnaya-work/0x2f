@@ -11,21 +11,33 @@ instructions are not shortened. A context-budget overflow refuses the preview.
 
 ## Web
 
-In the local Web UI, SEND BACK, retry and ANSWER & CONTINUE open a preview
-before starting. Select the next agent, inspect your instructions and prior
-result delivery, then expand **Exact next run input** to read the whole task
-prompt. **START NEXT RUN** starts explicitly. **BACK TO TASK** or Escape
-returns without a run; a new correction or answer remains an editable draft.
-Use the task's existing input to edit it and open the preview again.
+### From a result to the next input
 
-The preview stays mounted while the ledger updates. Refreshing it reads the
-current context. It does not start an agent, create a run, save a draft,
-create an isolated checkout or write future-run artifacts.
+1. Open a ready task in local Web. Read the reported result and its limitations.
+   In the Beacon example, the staging build contains the panel and production
+   rollout is still unverified.
+2. To add a correction, type it in **Note** and leave it as a draft. Choose
+   **Send back** to open **Preview next run**. Retry and Answer & Continue
+   also open this review.
+3. Choose **Next agent**. Under **Your instructions**, check which entries
+   are saved and which are drafts. **Previous results** shows what will carry
+   over. Expand **Exact next run input** to read the complete task prompt.
+4. **Back to task** or Escape returns to the editable draft. **Start next
+   run** submits the reviewed input and saves the draft with the new run.
 
-![Local Web preview with deterministic demonstration agents](images/continuation-preview.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/runtime-review/preview-dark.png">
+  <img width="1120" alt="Preview next run for Beacon shows Alpha, the saved instruction to separate staging and production, the previous result and the Start next run control." src="images/runtime-review/preview-light.png">
+</picture>
 
-Screenshot from the real local UI with deterministic test agents; it is not
-a live-model performance claim.
+This capture shows the redesigned local UI with a fictional task and test agent.
+The **Text size** control in the title bar applies immediately and keeps the
+selected agent and draft. [Preview with a draft at Large](images/runtime-review/preview-large.png).
+
+The preview stays open while the task list updates. If the context has changed,
+use **Refresh preview** and review the new input. When another task owns the
+shared workspace, the dialog names that task and disables **Start next run**.
+[Preview with a busy workspace](images/runtime-review/preview-busy-dark.png).
 
 ## TUI
 
