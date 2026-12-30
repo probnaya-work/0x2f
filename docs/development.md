@@ -277,7 +277,13 @@ the preference works for the session. The pairing page shares the preference.
 `src/web/theme.js` is a classic parser-blocking script in both HTML heads,
 before stylesheets. Keep that ordering and the local/static asset routes in
 sync: it resolves the theme before the first paint without weakening CSP.
-`theme.css` keeps the original light surface colours and defines a graphite
-dark palette. The pure ledger's presentation values become CSS variables at
-the DOM boundary, so switching appearance does not reload tasks or discard
-input. The TUI continues to use its existing default and `--light` option.
+`theme.css` defines the warm light and graphite dark surfaces for Web and Pair.
+Both load the double-stroke mark, Archivo and Geist Mono from `src/web/brand/`
+on the client origin. Each font's OFL license ships alongside it. The TUI
+uses the terminal font, a corresponding role palette and the `--light` option.
+
+On desktop, search the ledger by request, ID or state. Select a row to compare
+its request with the report. On a phone, select a ready task for a short reading
+and choose **Open task** for its full report and receipts. Both surfaces pair
+a saved Result section with Limitations when present. Unstructured reports
+are excerpted. Only recorded Run data contributes to the check receipts.

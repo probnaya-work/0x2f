@@ -1234,6 +1234,7 @@ export function projectRow(task, events, opts = {}) {
     capabilityDrift: sec.capabilityDrift,
     phaseLabel,
     arg,
+    clockOrigin: finished ? null : origin,
     elapsed: fmtDuration(elapsed / 1000),
     // Secondary metadata: which harness, on which machine, and (when
     // reliably known) which model. Never the primary model — a Task is the

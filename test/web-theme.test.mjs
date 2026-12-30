@@ -113,7 +113,7 @@ test("static client bundle includes the same bootstrap and palette as the local 
   const out = await fs.mkdtemp(path.join(os.tmpdir(), "0x2f-theme-build-"));
   try {
     await buildClient(out);
-    for (const route of ["/", "/pair", "/app/theme.js", "/app/theme.css"]) {
+    for (const route of ["/", "/pair", "/app/theme.js", "/app/theme.css", ...["mark.svg", "archivo-var-latin.woff2", "geist-mono-400-latin.woff2", "archivo-OFL.txt", "geist-mono-OFL.txt"].map(file => "/app/brand/" + file)]) {
       const asset = CLIENT_ASSETS.find(([, url]) => url === route);
       assert.ok(asset, route);
       assert.deepEqual(await fs.readFile(path.join(out, routeToFile(route))), await fs.readFile(new URL("../" + asset[0], import.meta.url)));
@@ -149,10 +149,11 @@ test("both Web palettes provide contrast for prose, attention, selection and pri
     for (const bg of ["code", "pre"]) assert.ok(contrast(p["code-ink"], p[bg]) >= 4.5, `code on ${bg}`);
     for (const bg of ["paper", "input", "attention"]) assert.ok(contrast(p.focus, p[bg]) >= 3);
   }
-  // The original light surfaces, typography and primary ink remain available.
-  assert.equal(palettes[0].paper, "#f6f8fa");
-  assert.equal(palettes[0].canvas, "#e4e8ec");
-  assert.equal(palettes[0].ink, "#2f2f2f");
+  // Pin the identity values in addition to the contrast checks above.
+  assert.equal(palettes[0].paper, "#fcfbf8");
+  assert.equal(palettes[0].canvas, "#f3f2ee");
+  assert.equal(palettes[0].ink, "#171718");
+  assert.equal(palettes[0].accent, "#5734fa");
 });
 
 test("terminal palettes retain legible prose, code, diff additions/removals and selected text", async () => {

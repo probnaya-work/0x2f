@@ -14,6 +14,7 @@ function renderer(name, next, dependencies) {
 test("mobile offline detail contains its own visible banner above the toolbar", () => {
   const banner = {kind:"offline"};
   const toolbar = {kind:"toolbar"};
+  const el = (tag, attrs, children = []) => ({ tag, attrs, children });
   const render = renderer("renderMobileDetail", "renderMobile", {
     mobile:{detailId:1}, mobileDetailMounted:null, state:{details:new Map()},
     document:{querySelector:()=>null},
@@ -21,7 +22,7 @@ test("mobile offline detail contains its own visible banner above the toolbar", 
     renderMobileDetailContent:()=>[], renderMobileOfflineBar:()=>banner,
     renderMobileDetailToolbar:()=>toolbar, renderMobileActionBar:()=>({kind:"actions"}),
     renderMobileCorrectionSheet:()=>null,
-    el:(tag,attrs,children=[])=>({tag,attrs,children})
+    el, elapsedClock: renderer("elapsedClock", "updateClocks", { el })
   });
   const detail = render({rows:[{id:1,title:"Task",stateLabel:"READY"}]}, "blue", true);
   assert.equal(detail.children[0],banner,"banner must live inside the detail stacking context");

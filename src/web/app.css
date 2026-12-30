@@ -23,7 +23,7 @@
 
   html, body { margin: 0; height: 100%; background: var(--canvas, #e4e8ec); }
   body {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-data);
     color: var(--ink, #2f2f2f);
     -webkit-font-smoothing: antialiased;
   }
@@ -115,7 +115,7 @@
 
   .compact { display: flex; align-items: center; gap: var(--col-gap); cursor: pointer; min-width: 0; }
   .compact:hover { background: var(--hover, #edf1f5); }
-  .compact-title { flex: 1; min-width: 0; font-family: "Instrument Sans", system-ui, sans-serif; letter-spacing: -.011em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .compact-title { flex: 1; min-width: 0; font-family: var(--font-prose); letter-spacing: -.011em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* the EXECUTION cell: phrase + trace, one box, one header label */
   .compact-exec { display: flex; align-items: center; gap: var(--col-exec-inner); width: var(--col-exec-cell); flex: none; }
   /* Fixed width, left-aligned: the phrase starts under EXECUTION and stays
@@ -129,7 +129,7 @@
   .compact-state { font-size: 10px; letter-spacing: .15em; width: var(--col-state); text-align: right; flex: none; }
 
   .detail-head { display: flex; align-items: baseline; gap: 24px; cursor: pointer; min-width: 0; }
-  .detail-title { flex: 1; min-width: 0; margin: 0; font-family: "Instrument Sans", system-ui, sans-serif; font-weight: 500; letter-spacing: -.026em; line-height: 1.08; color: var(--ink, #2f2f2f); text-wrap: pretty; overflow-wrap: anywhere; }
+  .detail-title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-prose); font-weight: 500; letter-spacing: -.026em; line-height: 1.08; color: var(--ink, #2f2f2f); text-wrap: pretty; overflow-wrap: anywhere; }
   .detail-state { font-size: 10.5px; letter-spacing: .16em; flex: none; white-space: nowrap; }
 
   /* travel rule — one fixed-width cell per REAL event, never a phase frame
@@ -182,7 +182,7 @@
   .halt-card { margin-top: 30px; padding: 26px 26px 24px; background: var(--halt, #e5ecf9); max-width: 860px; }
   .halt-kind { font-size: 11px; letter-spacing: .2em; font-weight: 600; }
   /* connective grammar — it recedes below the filename it introduces */
-  .halt-verb { margin-top: 18px; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 17px; color: var(--muted, #5c6771); letter-spacing: -.01em; }
+  .halt-verb { margin-top: 18px; font-family: var(--font-prose); font-size: 17px; color: var(--muted, #5c6771); letter-spacing: -.01em; }
   .halt-path { margin-top: 7px; font-size: 20px; color: var(--ink, #2f2f2f); letter-spacing: -.012em; font-weight: 500; word-break: break-all; }
   .halt-why { margin-top: 14px; font-size: 13px; color: var(--soft, #37424c); overflow-wrap: anywhere; }
   .halt-detail { margin-top: 16px; padding: 14px; background: var(--paper, #f6f8fa); border: 1px solid var(--input-edge, #c6d3ea); font-size: 12px; color: var(--soft, #37424c); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
@@ -195,7 +195,7 @@
      the way break-all does. */
   .decision-question { margin-top: 16px; }
   .decision-question-heading {
-    font-family: "Instrument Sans", system-ui, sans-serif; font-size: 22px; font-weight: 600;
+    font-family: var(--font-prose); font-size: 22px; font-weight: 600;
     color: var(--ink, #2f2f2f); letter-spacing: -.014em; line-height: 1.3;
     overflow-wrap: anywhere; text-wrap: pretty;
   }
@@ -229,7 +229,7 @@
   .band-item { display: flex; align-items: baseline; gap: 18px; padding: 6px 0; }
   .band-verb { width: 76px; flex: none; font-size: 10.5px; letter-spacing: .14em; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
   .band-arg { flex: 1; font-size: 14px; letter-spacing: -.008em; text-wrap: pretty; overflow-wrap: anywhere; }
-  .band-arg.human { font-family: "Instrument Sans", system-ui, sans-serif; }
+  .band-arg.human { font-family: var(--font-prose); }
   .band-t { flex: none; font-size: 11.5px; color: var(--muted, #5c6771); font-variant-numeric: tabular-nums; }
   .band-pending { font-size: 13px; padding: 6px 0; }
 
@@ -240,7 +240,7 @@
 
   /* §01: the AUTHENTICATION band — 0x2F's own instruction, the vendor text
      demoted to its own "<PROVIDER> SAID" slot below, never discarded. */
-  .failure-sentence { font-family: "Instrument Sans", system-ui, sans-serif; font-size: 19px; letter-spacing: -.014em; line-height: 1.3; color: var(--ink, #2f2f2f); max-width: 60ch; text-wrap: pretty; }
+  .failure-sentence { font-family: var(--font-prose); font-size: 19px; letter-spacing: -.014em; line-height: 1.3; color: var(--ink, #2f2f2f); max-width: 60ch; text-wrap: pretty; }
   .failure-hint-wrap { margin-top: 16px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
   .failure-hint-label { font-size: 10px; letter-spacing: .16em; color: var(--muted, #5c6771); flex: none; }
   /* The adapter's remedy, shown verbatim — never composed or interpolated. */
@@ -261,7 +261,7 @@
   .rich > :last-child { margin-bottom: 0; }
   .rich-p { margin: 0 0 12px; overflow-wrap: anywhere; }
   .rich-h1, .rich-h2, .rich-h3 {
-    font-family: "Instrument Sans", system-ui, sans-serif;
+    font-family: var(--font-prose);
     letter-spacing: -.012em; color: var(--ink, #2f2f2f); line-height: 1.25;
     margin: 22px 0 10px; overflow-wrap: anywhere;
   }
@@ -270,7 +270,7 @@
   .rich-h3 { font-size: 13.5px; font-weight: 600; color: var(--soft, #37424c); }
   .rich-bold { font-weight: 600; }
   .rich-code {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-data);
     font-size: .9em; background: var(--code, #e9edf1); padding: 1px 5px; color: var(--soft, #37424c);
     overflow-wrap: anywhere;
   }
@@ -290,7 +290,7 @@
     background: var(--pre, #eef1f4); border: 1px solid var(--rule, #dbe2e7); overflow-x: auto;
   }
   .rich-pre code {
-    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-data);
     font-size: 12.5px; line-height: 1.55; color: var(--ink, #2f2f2f); white-space: pre;
     display: block;
   }
@@ -501,7 +501,7 @@
     .m-row-state.dim { color: var(--muted, #5c6771); font-weight: normal; }
     .m-row-t { font-size: 11.5px; color: var(--muted, #5c6771); font-variant-numeric: tabular-nums; flex: none; }
     .m-row-t.dim { color: var(--muted, #5c6771); }
-    .m-row-title { margin-top: 6px; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 14.5px; font-weight: 500; letter-spacing: -.012em; line-height: 1.3; color: var(--ink, #2f2f2f);
+    .m-row-title { margin-top: 6px; font-family: var(--font-prose); font-size: 14.5px; font-weight: 500; letter-spacing: -.012em; line-height: 1.3; color: var(--ink, #2f2f2f);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
     .m-row-sub { margin-top: 9px; display: flex; align-items: baseline; gap: 14px; font-size: 14px; color: var(--ink, #2f2f2f); }
     .m-row-sub-muted { font-size: 11.5px; color: var(--muted, #5c6771); }
@@ -517,7 +517,7 @@
     .m-ask.frozen .m-ask-kind { color: var(--soft, #37424c); }
     .m-ask-t { font-size: 11.5px; color: var(--accent, #2f5fa8); font-variant-numeric: tabular-nums; flex: none; }
     .m-ask.frozen .m-ask-t { color: var(--muted, #5c6771); }
-    .m-ask-title { margin-top: 7px; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 14.5px; font-weight: 500; letter-spacing: -.012em; line-height: 1.3; color: var(--ink, #2f2f2f); overflow-wrap: anywhere; }
+    .m-ask-title { margin-top: 7px; font-family: var(--font-prose); font-size: 14.5px; font-weight: 500; letter-spacing: -.012em; line-height: 1.3; color: var(--ink, #2f2f2f); overflow-wrap: anywhere; }
     .m-ask-verb { margin-top: 13px; font-size: 12px; color: var(--muted, #5c6771); }
     .m-ask-path { margin-top: 5px; font-size: 14.5px; color: var(--ink, #2f2f2f); letter-spacing: -.01em; font-weight: 500; word-break: break-all; overflow-wrap: anywhere; }
     .m-ask-why { margin-top: 8px; font-size: 11.5px; color: var(--muted, #5c6771); line-height: 1.55; overflow-wrap: anywhere; }
@@ -544,7 +544,7 @@
        the task title — it must not clip mid-sentence the way a single-line
        ellipsis does, so this wraps to at most two lines instead. */
     .m-ask-line-title {
-      margin-top: 7px; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 15px;
+      margin-top: 7px; font-family: var(--font-prose); font-size: 15px;
       font-weight: 500; letter-spacing: -.012em; color: var(--ink, #2f2f2f);
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
       overflow: hidden; overflow-wrap: anywhere;
@@ -571,7 +571,7 @@
     .m-detail.blue .m-sticky.shown { border-bottom-color: var(--attention-rule, rgba(47,95,168,.32)); }
     .m-sticky-inner { padding: 11px 0 10px; display: flex; align-items: baseline; gap: 10px; }
     .m-sticky-state { font-size: 10px; letter-spacing: .18em; color: var(--ink, #2f2f2f); font-weight: 600; flex: none; }
-    .m-sticky-title { flex: 1; min-width: 0; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 13px; color: var(--soft, #37424c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-sticky-title { flex: 1; min-width: 0; font-family: var(--font-prose); font-size: 13px; color: var(--soft, #37424c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .m-sticky-t { flex: none; font-size: 11px; color: var(--muted, #5c6771); font-variant-numeric: tabular-nums; }
 
     .m-dtitle-row { display: flex; align-items: baseline; gap: 12px; padding-top: 18px; }
@@ -585,7 +585,7 @@
     .brief { margin-top: 14px; max-width: none; }
     .brief-body { font-size: 15px; line-height: 1.55; }
 
-    .m-dtitle { margin-top: 10px; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 20px; font-weight: 500; letter-spacing: -.024em; line-height: 1.2; color: var(--ink, #2f2f2f); overflow-wrap: anywhere; text-wrap: pretty; }
+    .m-dtitle { margin-top: 10px; font-family: var(--font-prose); font-size: 20px; font-weight: 500; letter-spacing: -.024em; line-height: 1.2; color: var(--ink, #2f2f2f); overflow-wrap: anywhere; text-wrap: pretty; }
 
     .m-dmeta { margin-top: 14px; font-size: 11px; letter-spacing: .06em; color: var(--muted, #5c6771); }
 
@@ -607,7 +607,7 @@
     /* tappable reads as tappable: one step above the static labels around it */
     .m-disclosure { margin-top: 12px; min-height: 44px; display: flex; align-items: center; font-size: 11.5px; color: var(--soft, #37424c); font-weight: 500; cursor: pointer; }
 
-    .m-dresult { margin-top: 11px; font-family: "Instrument Sans", system-ui, sans-serif; font-size: 15px; line-height: 1.55; color: var(--ink, #2f2f2f); letter-spacing: -.008em; overflow-wrap: anywhere; }
+    .m-dresult { margin-top: 11px; font-family: var(--font-prose); font-size: 15px; line-height: 1.55; color: var(--ink, #2f2f2f); letter-spacing: -.008em; overflow-wrap: anywhere; }
     .m-dresult > *:first-child { margin-top: 0; }
 
     .m-dfacts { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
