@@ -797,7 +797,8 @@ function previewContinuation(id, options) {
   const refresh = el("button", { class: "act act-outline", text: "REFRESH PREVIEW", type: "button" });
   const start = el("button", { class: "act act-primary", text: "START NEXT RUN", type: "button", disabled: true });
   const stage = el("div", { class: "preview-stage eyebrow", text: "Task / " + id + " · Preview only" });
-  dialog.append(stage, title, explanation, providerLabel, status, error, content,
+  const heading = el("div", { class: "preview-heading" }, [title, renderTextSizeControl("preview")]);
+  dialog.append(stage, heading, explanation, providerLabel, status, error, content,
     el("div", { class: "continuation-actions" }, [cancel, refresh, start]));
   const loading = value => {
     busy = value;
@@ -1897,6 +1898,16 @@ function renderThemeControl(scope) {
     })));
 }
 
+function renderTextSizeControl(scope) {
+  const select = el("select", {
+    "data-text-size-control": "", "data-focus-key": "text-size-" + scope
+  }, window.workTheme.textSizes.map(value => el("option", {
+    value, text: value[0].toUpperCase() + value.slice(1)
+  })));
+  select.value = window.workTheme.textSize;
+  return el("label", { class: "text-size-control" }, [el("span", { text: "Text size" }), select]);
+}
+
 function renderAppearanceSettings(scope) {
   const notify = renderNotifyControl();
   notify.setAttribute("data-focus-key", "notify-" + scope);
@@ -1908,13 +1919,14 @@ function renderAppearanceSettings(scope) {
       else if (state.appearanceOpen === scope) state.appearanceOpen = null;
     }
   }, [
-    el("summary", { class: "appearance-toggle", "data-focus-key": "settings-" + scope, title: "Theme, sound and notifications" }, [
+    el("summary", { class: "appearance-toggle", "data-focus-key": "settings-" + scope, title: "Theme, text size, sound and notifications" }, [
       "Settings", el("span", { class: "appearance-toggle-mark", "aria-hidden": "true", text: "+" })
     ]),
     el("div", { class: "appearance-panel" }, [
       el("div", { class: "appearance-k", text: "THEME" }),
       renderThemeControl(scope),
       el("p", { class: "appearance-hint", text: "System follows your device’s appearance." }),
+      renderTextSizeControl(scope),
       el("div", { class: "appearance-alerts" }, [
         el("button", {
           type: "button", class: "setting", "data-focus-key": "sound-" + scope,
@@ -2057,6 +2069,8 @@ function buildComposer() {
       Math.min(input.scrollHeight, Math.min(320, Math.round(window.innerHeight * 0.4))) + "px";
   }
 
+  document.addEventListener("work-text-size", () => { if (input.isConnected) autosize(); });
+
   // Every visual in the composer is a pure function of {text, refining,
   // refineOriginal, dirtySinceRefine, refineError, viewport width} -- this
   // recomputes all of it. Called after every state change instead of each
@@ -2122,7 +2136,6 @@ function buildComposer() {
     if (refineButton) refineButton.disabled = refining;
     if (startButton) startButton.disabled = refining || creating || !state.loaded;
 
-    input.style.fontSize = "16px";
     input.style.color = narrow ? (refining ? "var(--muted)" : "var(--ink)") : refining ? "#7d8892" : "#f2f5f7";
     if (narrow !== previousNarrow) { autosize(); previousNarrow = narrow; }
 
@@ -3468,7 +3481,7 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
         parts.push(
           el("div", { class: "m-dsection first" }, [
             el("div", { class: "m-dresult", style: { marginTop: 0, color: "#5c6771" }, text: "permission target" }),
-            el("div", { class: "m-dtitle", style: { fontSize: "19px", marginTop: "8px" }, text: row.permPath }),
+            el("div", { class: "m-dtitle", style: { fontSize: "1.0625rem", marginTop: "8px" }, text: row.permPath }),
             row.permWhy ? el("div", { class: "m-dlimit", text: row.permWhy }) : null
           ])
         );
@@ -3487,7 +3500,7 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
       );
     } else {
       const last = row.activitySection?.recent?.at(-1);
-      if (last) parts.push(el("div", { class: "m-dmeta", style: { marginTop: "16px", fontSize: "14.5px", letterSpacing: "-.008em", color: COLORS.ink }, text: last.verb + " · " + last.arg }));
+      if (last) parts.push(el("div", { class: "m-dmeta", style: { marginTop: "16px", fontSize: ".875rem", letterSpacing: "-.008em", color: COLORS.ink }, text: last.verb + " · " + last.arg }));
       const total = (row.activitySection?.earlier ?? 0) + (row.activitySection?.recent?.length ?? 0);
       parts.push(el("div", { class: "m-dmeta", text: providerDisplayName(row.providerId) + (total ? " · " + total + " EVENTS" : "") }));
     }
@@ -3517,12 +3530,12 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
     parts.push(
       el("div", { class: "m-dsection first" }, [
         el("div", { class: "m-dsection-k strong", text: "AUTHENTICATION" }),
-        el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: "14.5px", color: COLORS.ink }, text: copy.sentence }),
+        el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: ".875rem", color: COLORS.ink }, text: copy.sentence }),
         copy.hintLabel
-          ? el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: "11px", letterSpacing: ".14em", color: COLORS.muted }, text: copy.hintLabel })
+          ? el("div", { class: "m-dmeta", style: { marginTop: "10px", fontSize: "var(--text-label)", letterSpacing: ".14em", color: COLORS.muted }, text: copy.hintLabel })
           : null,
         copy.hint ? el("div", { class: "m-dpre", style: { marginTop: "6px" }, text: copy.hint }) : null,
-        el("div", { class: "m-dmeta", style: { marginTop: "12px", fontSize: "13px" }, text: copy.instruction })
+        el("div", { class: "m-dmeta", style: { marginTop: "12px", fontSize: ".8125rem" }, text: copy.instruction })
       ].filter(Boolean))
     );
     parts.push(
@@ -3537,7 +3550,7 @@ function renderMobileDetailContent(row, detail, accent, frozen) {
     }
     parts.push(renderMobileRunHistory(row, detail, accent));
   } else if (row.failed) {
-    parts.push(el("div", { class: "m-dmeta", style: { marginTop: "14px", fontSize: "12.5px" }, text: "Run stopped. The Task is still open — nothing was reverted." }));
+    parts.push(el("div", { class: "m-dmeta", style: { marginTop: "14px", fontSize: ".8125rem" }, text: "Run stopped. The Task is still open — nothing was reverted." }));
     parts.push(
       el("div", { class: "m-dsection first" }, [
         el("div", { class: "m-dsection-k strong", text: "STOPPED AT" }),

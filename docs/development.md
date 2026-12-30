@@ -272,7 +272,11 @@ explains which experimental work is deliberately excluded from the main line.
 The Web and phone surfaces offer Light / Dark / System in SETTINGS. System is
 initially selected and follows `prefers-color-scheme`; explicit preferences are
 saved under `0x2f.theme` on the client origin. If browser storage is unavailable,
-the preference works for the session. The pairing page shares the preference.
+the preference works for the session. Text size (Small / Medium / Large) is
+independent of the theme and defaults to Medium. The client stores it under
+`0x2f.textSize` and applies it before the first paint. Web, phone, Pair and
+the local continuation preview share the choice on the same origin. The
+preview has its own size control so the reviewed input can stay open.
 
 `src/web/theme.js` is a classic parser-blocking script in both HTML heads,
 before stylesheets. Keep that ordering and the local/static asset routes in

@@ -7,26 +7,28 @@ import vm from "node:vm";
 import { buildClient, CLIENT_ASSETS, routeToFile } from "../deploy/client/build.mjs";
 
 const source = await fs.readFile(new URL("../src/web/theme.js", import.meta.url), "utf8");
-function browser({ saved = null, dark = false, blocked = false } = {}) {
+function browser({ saved = null, savedSize = null, dark = false, blocked = false } = {}) {
   const listeners = {};
   const controls = ["light", "dark", "system"].map(value => ({
     dataset: { themeOption: value }, pressed: null,
     setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; }
   }));
+  const sizeControl = { value: "medium", matches: selector => selector === "[data-text-size-control]" };
   const writes = [];
   const media = { matches: dark, addEventListener: (name, fn) => { listeners.media = fn; } };
   const document = {
     documentElement: { dataset: {} },
-    querySelectorAll: () => controls,
-    addEventListener: (name, fn) => { listeners[name] = fn; }
+    querySelectorAll: selector => selector === "[data-theme-option]" ? controls : [sizeControl],
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    dispatchEvent: event => { listeners[event.type]?.(event); }
   };
   const window = { matchMedia: () => media, addEventListener: (name, fn) => { listeners[name] = fn; } };
   const localStorage = {
-    getItem: () => { if (blocked) throw new Error("denied"); return saved; },
+    getItem: key => { if (blocked) throw new Error("denied"); return key === "0x2f.theme" ? saved : savedSize; },
     setItem: (key, value) => { if (blocked) throw new Error("denied"); writes.push([key, value]); }
   };
-  vm.runInNewContext(source, { document, window, localStorage });
-  return { theme: window.workTheme, document, media, listeners, controls, writes };
+  vm.runInNewContext(source, { document, window, localStorage, Event });
+  return { theme: window.workTheme, document, media, listeners, controls, sizeControl, writes };
 }
 
 test("first synchronous execution resolves System before DOMContentLoaded, for either OS scheme", () => {
@@ -86,6 +88,34 @@ test("segmented choices and cross-tab changes keep controls and preference in sy
   assert.equal(b.theme.preference, "system");
   b.listeners.DOMContentLoaded();
   assert.equal(b.controls[2].pressed, "true");
+});
+
+test("text size is available before paint and persists independently of the appearance theme", () => {
+  const b = browser({ saved: "dark", savedSize: "small" });
+  assert.equal(b.document.documentElement.dataset.textSize, "small");
+  assert.equal(b.sizeControl.value, "small");
+  b.sizeControl.value = "large";
+  b.listeners.change({ target: b.sizeControl });
+  assert.deepEqual(b.writes, [["0x2f.textSize", "large"]]);
+  assert.equal(b.theme.preference, "dark");
+  assert.equal(browser({ savedSize: b.writes[0][1] }).theme.textSize, "large");
+  b.listeners.storage({ key: "0x2f.textSize", newValue: "small" });
+  assert.equal(b.sizeControl.value, "small");
+  b.listeners.storage({ key: "0x2f.theme", newValue: "light" });
+  assert.equal(b.theme.textSize, "small");
+  b.listeners.storage({ key: null, newValue: null });
+  assert.equal(b.theme.textSize, "medium");
+  assert.equal(b.theme.preference, "system");
+});
+
+test("unknown text sizes use Medium and blocked storage still allows a session preference", () => {
+  assert.equal(browser({ savedSize: "huge" }).theme.textSize, "medium");
+  const b = browser({ blocked: true });
+  b.theme.setTextSize("large");
+  b.theme.setTextSize("huge");
+  assert.equal(b.theme.textSize, "large");
+  assert.equal(b.document.documentElement.dataset.textSize, "large");
+  assert.deepEqual(b.writes, []);
 });
 
 test("ledger presentation colours stay reactive without rebuilding task DOM", () => {

@@ -22,12 +22,20 @@
     <p id="status" class="pair-status" role="status" aria-live="polite"></p>
   </form>
   <div class="pair-appearance">
-    <div class="appearance-k">Appearance</div>
+    <div class="appearance-k">Theme</div>
     <div class="theme-control" role="group" aria-label="Theme">
       <button type="button" class="theme-option" data-theme-option="light" aria-label="Light" aria-pressed="false">Light</button>
       <button type="button" class="theme-option" data-theme-option="dark" aria-label="Dark" aria-pressed="false">Dark</button>
       <button type="button" class="theme-option" data-theme-option="system" aria-label="System" aria-pressed="true">System</button>
     </div>
+    <label class="text-size-control">
+      <span>Text size</span>
+      <select data-text-size-control>
+        <option value="small">Small</option>
+        <option value="medium" selected>Medium</option>
+        <option value="large">Large</option>
+      </select>
+    </label>
   </div>
 </main>
 <script type="module" src="/app/pair.mjs"></script>

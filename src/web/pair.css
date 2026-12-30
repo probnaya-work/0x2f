@@ -1,23 +1,23 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--canvas); color: var(--ink); }
-.pair-page { font: 16px/1.48 var(--font-prose); -webkit-font-smoothing: antialiased; }
-.pair-header { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 14px max(5%,env(safe-area-inset-left)); border-bottom: 1px solid var(--edge); font-size: 19px; letter-spacing: -.025em; }
+.pair-page { font: .9375rem/1.48 var(--font-prose); -webkit-font-smoothing: antialiased; }
+.pair-header { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 14px max(5%,env(safe-area-inset-left)); border-bottom: 1px solid var(--edge); font-size: 1.0625rem; letter-spacing: -.025em; }
 .pair-header img { width: 31px; height: 27px; }
-.pair-header b { font-size: 23px; letter-spacing: -.04em; }
+.pair-header b { font-size: 1.25rem; letter-spacing: -.04em; }
 .pair-header span { color: var(--muted); }
 main.pair-card { width: min(calc(100% - 36px),480px); margin: clamp(24px,8vh,92px) auto max(32px,env(safe-area-inset-bottom)); border-top: 2px solid var(--ink); padding: clamp(22px,4vw,36px); background: var(--paper); }
 .pair-card p { margin: 0; }
-.pair-card h1 { margin: 16px 0 14px; font: 510 clamp(32px,6vw,43px)/1.07 var(--font-prose); letter-spacing: -.05em; }
+.pair-card h1 { margin: 16px 0 14px; font: 510 1.625rem/1.07 var(--font-prose); letter-spacing: -.05em; }
 .pair-card .eyebrow { color: var(--accent); }
-.pair-hint { color: var(--soft); font-size: 17px; }
-.pair-hint code { font: 14px var(--font-data); color: var(--ink); background: var(--code); padding: 2px 4px; }
+.pair-hint { color: var(--soft); font-size: 1rem; }
+.pair-hint code { font: .875rem var(--font-data); color: var(--ink); background: var(--code); padding: 2px 4px; }
 .pair-card form { margin-top: 30px; }
-.pair-card label, .pair-card .appearance-k { display: block; font: 11px/1.4 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.pair-input { display: block; width: 100%; height: 53px; margin: 8px 0 14px; padding: 10px 12px; font: 19px var(--font-data); letter-spacing: .09em; text-transform: uppercase; background: var(--input); border: 1px solid var(--quiet-edge); border-radius: 2px; }
-.pair-btn { width: 100%; min-height: 47px; display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; border: 0; border-radius: 2px; color: var(--on-solid); background: var(--ink); font: 500 16px var(--font-prose); cursor: pointer; }
+.pair-card label, .pair-card .appearance-k { display: block; font: var(--text-label)/1.4 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pair-input { display: block; width: 100%; height: 53px; margin: 8px 0 14px; padding: 10px 12px; font: 1.0625rem var(--font-data); letter-spacing: .09em; text-transform: uppercase; background: var(--input); border: 1px solid var(--quiet-edge); border-radius: 2px; }
+.pair-btn { width: 100%; min-height: 47px; display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; border: 0; border-radius: 2px; color: var(--on-solid); background: var(--ink); font: 500 .9375rem var(--font-prose); cursor: pointer; }
 .pair-btn:disabled { opacity: .6; cursor: wait; }
 .pair-card .pair-status:not(:empty) { margin-top: 16px; }
-.pair-status { font: 14px/1.5 var(--font-prose); overflow-wrap: anywhere; }
+.pair-status { font: .875rem/1.5 var(--font-prose); overflow-wrap: anywhere; }
 .pair-status.err { color: var(--fail); }
 .pair-card .pair-appearance { margin: 26px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--edge); }
 .pair-card .theme-control { margin-top: 10px; }
