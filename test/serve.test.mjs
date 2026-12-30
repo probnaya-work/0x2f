@@ -17,6 +17,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createStore } from "../src/core/store.mjs";
 
 const ENTRY = fileURLToPath(new URL("../src/server-entry.mjs", import.meta.url));
 const SLOW_DEFAULT_MS = 2500;
@@ -175,22 +176,11 @@ async function makeClient(url) {
   };
 }
 
-// Read a task's state straight off disk (works while no runtime is up).
-async function readTaskOnDisk(base, id) {
-  const dir = path.join(base, ".work", "tasks");
-  let entries;
-  try {
-    entries = await fs.readdir(dir);
-  } catch {
-    return null;
-  }
-  const slug = entries.find(e => e.startsWith(String(id).padStart(3, "0") + "-"));
-  if (!slug) return null;
-  try {
-    return JSON.parse(await fs.readFile(path.join(dir, slug, "task.json"), "utf8"));
-  } catch {
-    return null;
-  }
+// READY can be visible on disk while the worker is finishing its event log.
+// Take the worker's task lock before treating the run as settled for teardown.
+function readTaskOnDisk(base, slug) {
+  const store = createStore(base);
+  return store.withTaskLock(slug, () => store.readJson(path.join(store.taskDir(slug), "task.json")));
 }
 
 async function stopAndReap(runtime) {
@@ -228,12 +218,12 @@ test("SIGTERM shuts the runtime down cleanly without terminating the detached wo
 
     // The worker keeps executing and writes its outcome on its own.
     const done = await waitFor(
-      async () => (await readTaskOnDisk(base, task.id))?.status === "ready",
+      async () => (await readTaskOnDisk(base, task.slug))?.status === "ready",
       "the in-flight run to complete after runtime shutdown",
       { timeoutMs: 10000 }
     );
     assert.equal(done, true);
-    const settled = await readTaskOnDisk(base, task.id);
+    const settled = await readTaskOnDisk(base, task.slug);
     assert.equal(settled.status, "ready");
     assert.equal(settled.runs[0].outcome, "ready");
   } finally {
@@ -294,7 +284,7 @@ test("a task left working with a dead worker is recovered on the next runtime st
       assert.equal(rerunTask.runs.length, 2, "history preserved, run 02 appended");
 
       await waitFor(
-        async () => (await readTaskOnDisk(base, task.id))?.status === "ready",
+        async () => (await readTaskOnDisk(base, task.slug))?.status === "ready",
         "the rerun to complete",
         { timeoutMs: 10000 }
       );
@@ -340,7 +330,7 @@ test("a genuinely running task survives a runtime restart untouched", async () =
 
       // It completes normally, writing its outcome to the task state.
       await waitFor(
-        async () => (await readTaskOnDisk(base, task.id))?.status === "ready",
+        async () => (await readTaskOnDisk(base, task.slug))?.status === "ready",
         "the live run to complete across the restart",
         { timeoutMs: 10000 }
       );
