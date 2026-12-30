@@ -48,10 +48,12 @@ In local Web and TUI, correction, answer-and-continue, retry and reopen
 first show the next-run input. Confirm explicitly to start, or return to the
 task with your draft still editable. See [continuation preview](continuation-preview.md).
 
-Web, phone and pairing screens offer Light / Dark / System in SETTINGS. System
-is the initial default; the preference is saved on that browser origin. Theme
-initialization runs before styles to avoid a wrong-theme first paint. TUI theme
-selection is unchanged.
+Web, phone and pairing screens offer Light, Dark and System. System follows
+your device by default. In the redesigned interface, **Settings → Text size**
+also offers Small, Medium (the default) and Large. Pair and **Preview next run**
+have their own **Text size** control. The browser remembers both preferences
+for this address. Set the terminal's font size in your terminal application.
+[See the redesigned screens](images/README.md).
 
 See [commands and troubleshooting](usage.md), [host setup](host-setup.md),
 [remote control](remote-control.md), [compatibility](harness-compatibility.md),

@@ -27,7 +27,7 @@ exists unchanged: `2f pair --relay https://…` / `--client https://…`, or the
 
 ## Prerequisites
 
-- Node.js ≥ 20 and 0x2F installed globally (`npm install -g 0x2f@0.3.0`)
+- Node.js ≥ 20 and the `2f` command on the execution host. [Install 0x2F](../README.md#install).
 - The execution host and the phone on the **same Wi-Fi / local network**
 - One terminal
 
@@ -51,23 +51,10 @@ is gitignored and never committed.
 2f pair
 ```
 
-On the execution host, no flags or manually selected IPs are required. `2f pair` detects the execution host's
-private LAN address, enables the pairing surface on that interface, rotates
-the execution host's credential, and prints:
-
-```
-0x2F PAIR
-
-same Wi-Fi required
-
-  http://192.168.1.163:4242/pair?relay=http%3A%2F%2F192.168.1.163%3A4242&token=XXXX...&device=...
-
-code  ZEPQQ-N4WH8-NG4D
-It expires ... and is one-time — a second phone re-pairs with 2f pair again.
-```
-
-> ⚠️ If a runtime for another workspace is already running on port 4242, add a
-> dedicated port: `2f pair --port 4301`.
+The host prints a link and a one-time code. For same-Wi-Fi access, it selects
+its private LAN address, enables the pairing interface and rotates the host's
+pairing credential. If another workspace owns port 4242, use a dedicated port
+such as `2f pair --port 4301`.
 
 Verify the agent is connected:
 
@@ -80,8 +67,16 @@ tail -5 .work/ui.log
 
 ## Step 3 — Open the pairing URL on your phone
 
-On the phone (same Wi-Fi), open the printed URL and type the code. The dashes
-are optional — `ZEPQQ-N4WH8-NG4D` and `ZEPQQN4WH8NG4D` are the same code.
+On the phone, open the link printed by the host. Enter or paste its code in
+**Pairing code** and choose **Pair device**. Dashes are optional. The task
+list opens when pairing succeeds.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/runtime-review/pair-dark.png">
+  <img width="390" alt="Pair this device with an empty pairing-code field, the Pair device button, and theme and text-size controls." src="images/runtime-review/pair-light.png">
+</picture>
+
+The redesigned pairing page in an emulated phone browser, before code entry.
 
 **Quick check on the same execution host instead:** open the printed URL in a browser and
 type the code — exercises the entire loop except the second device.
@@ -92,14 +87,23 @@ On macOS the system may ask to allow incoming connections for `node` — allow i
 
 ## Step 4 — Run the control loop
 
-1. The phone shows an empty task list.
-2. **Terminal:** `2f new "remote check"` → the task appears on the phone
-   within a second as **WORKING**, then **READY** or **FAILED**.
-3. Open the task — you see the execution trace, the ACTIVITY / FILES /
-   COMMANDS sections, and the result.
-4. On a READY task: **NOTE** (add a constraint) → **SEND BACK** (re-runs with
-   the note in the next run's context via Task Continuity) → wait for READY
-   again → **ACCEPT**.
+1. The paired browser shows the workspace's task list. A new workspace starts empty.
+2. On the host, run `2f new "remote check"`. The task appears on the phone as
+   **Working**, then becomes **Ready** or **Failed** when the execution ends.
+3. Tap a ready task to read its result in the list. Choose **Open task** for
+   the full report. The header shows **Remote · Connected**.
+4. To revise the work, choose **Correct** and enter a note. **Save only** keeps
+   it for later. On a paired phone, **Send back** saves the correction and
+   requests a rerun directly. Local Web opens **Preview next run** at this step.
+   When the new result is ready, review it and choose **Accept** to close the task.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/runtime-review/remote-dark.png">
+  <img width="390" alt="Paired Beacon task marked Remote and Connected, with the staging result, reported check, and Accept and Correct actions." src="images/runtime-review/remote-light.png">
+</picture>
+
+The fictional Beacon task after an actual loopback pairing session in a
+390 × 844 emulated browser. [Local view of the same workspace](images/runtime-review/mobile-light.png).
 
 ---
 

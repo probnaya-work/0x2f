@@ -10,6 +10,8 @@ Independent Computational Laboratory
 > Local CLI, TUI and desktop Web are the release scope on macOS and Linux.
 > Phone companion and self-hosted remote access remain experimental.
 > [Release changes, support and qualification](docs/releases/1.1.0.md).
+>
+> The [screen guide](docs/images/README.md) shows the redesigned interface in this branch.
 
 0x2F is a local work router for coding agents. Give it engineering work —
 "Inspect why retries restart the whole run" — and it routes the task to a
@@ -239,15 +241,15 @@ processes survive, rerun refuses until that previous process group exits.
 
 ## One task, many runs
 
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/probnaya-work/0x2f/v1.0.0/docs/images/1.0.0/web-dark.jpg">
-  <img width="1120" alt="0x2F 1.0.0 Web: a completed encryption and terminal review beside an active theme check" src="https://raw.githubusercontent.com/probnaya-work/0x2f/v1.0.0/docs/images/1.0.0/web-light.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/runtime-review/web-dark.png">
+  <img width="1120" alt="Trace the signal panel selected in Beacon. The report confirms the staging build and leaves production rollout unverified." src="docs/images/runtime-review/web-light.png">
 </picture>
 
-Real Codex release-review tasks. The result records 18 passing checks on each
-of Node 20 and 26; the activity lane shows events from the running theme check.
-Images follow your light or dark preference.
+Select a ready task to read its original request beside the reported result.
+In this fictional Beacon workspace, the agent checked staging. Production
+rollout is still unverified. **Full report & check receipts** opens the saved
+report and recorded command evidence. **Send back** opens the local preview.
 
 Every execution is recorded as a **run** under the task, so the same task can
 be run again — through a different harness, for comparison:
@@ -281,14 +283,13 @@ selected task in full on the right, and — pinned to the bottom of the detail
 pane — the one action that task is waiting for.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/probnaya-work/0x2f/v1.0.0/docs/images/1.0.0/tui-dark.jpg">
-  <img width="1120" alt="0x2F 1.0.0 TUI: real task history, saved notes and a working run with measured progress" src="https://raw.githubusercontent.com/probnaya-work/0x2f/v1.0.0/docs/images/1.0.0/tui-light.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/runtime-review/tui-dark.png">
+  <img width="1120" alt="Beacon terminal with task 002 selected, the reported result and limitation, and keys for Accept, Send back and Note." src="docs/images/runtime-review/tui-light.png">
 </picture>
 
-Captured from the installed TUI on a real 140 × 42 PTY with Codex. The 43%
-readout compares elapsed time with this task’s previous run; it is an estimate,
-not proof of completion. Terminal cells are rendered with the application
-palette; this is not a native terminal font screenshot.
+The same Beacon task in a 120 × 36 terminal. Press `r` to open the full report
+and read the command receipt. The image renders the cells from a real PTY
+session. [Open the report view](docs/images/runtime-review/tui-report-dark.png).
 
 ```bash
 2f tui                     # or: 2f tui --light
@@ -358,46 +359,33 @@ events.
 If that port serves another workspace, use `2f ui <port>` to open this one on
 a different port.
 
-Control 0x2F from your phone on the **same Wi-Fi** — the Mac keeps running
-the work; the phone is a compact control surface:
+In a narrow browser, tap a ready task to read the result in the list. **Open
+task** shows the full report. **Settings → Text size** offers Small, Medium
+(the default) and Large. The browser remembers the choice for this address.
+[See the text-size control](docs/images/README.md#text-size).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/probnaya-work/0x2f/v1.0.0/docs/images/1.0.0/mobile-dark.jpg">
-  <img width="390" alt="0x2F 1.0.0 mobile view: one running theme check and three saved release-review results" src="https://raw.githubusercontent.com/probnaya-work/0x2f/v1.0.0/docs/images/1.0.0/mobile-light.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/runtime-review/mobile-dark.png">
+  <img width="390" alt="The local Beacon task list on a narrow screen. Trace the signal panel is selected above the staging result and the Accept and Correct buttons." src="docs/images/runtime-review/mobile-light.png">
 </picture>
 
-Responsive 390 × 844 browser capture of the same real Codex tasks, with a live
-activity lane. Physical-device qualification is recorded separately.
-
+This is the local view at an emulated 390 × 844. To control the same workspace
+from a phone on the same Wi-Fi, run the following command on the execution host.
 
 ```bash
 2f pair
 ```
 
-No flags, no IPs to find, no relay to configure. `2f pair` detects the Mac's
-private LAN address, enables the pairing surface on that interface (and only
-while pairing is active), and prints a phone-openable URL **plus a one-time
-pairing code**:
+The host prints a link and a one-time code. On your phone, open the link,
+enter the code and choose **Pair device**. The header now shows **Remote**.
+Open a ready task to accept it or enter a correction. With the paired phone,
+**Send back** requests a rerun directly. [Pairing and phone controls](docs/remote-control.md#step-3--open-the-pairing-url-on-your-phone).
 
-```
-0x2F PAIR
-
-same Wi-Fi required
-
-  http://192.168.1.163:4242/pair?relay=…&token=…&device=…
-
-code  ZEPQQ-N4WH8-NG4D
-```
-
-Open the URL on your phone and type the code into the trusted page (served by
-the Mac itself). The phone then speaks the same Web UI against the Mac: see
-NEEDS YOU / WORKING / READY / FAILED, open a task, and ANSWER / ALLOW /
-REJECT / NOTE / SEND BACK / ACCEPT. Every command, ack, event and snapshot is
+Every command, ack, event and snapshot is
 end-to-end encrypted (AES-256-GCM keyed by the pairing code) — the same
 encrypted channel the hosted relay uses, so a passive observer on the Wi-Fi
-sees only ciphertext. While the Mac is offline the phone shows its own
-last-known state with a **MAC OFFLINE** banner and disables actions; commands
-are never queued, and a retried command reuses its `requestId` so it can
+sees only ciphertext. When the execution host goes offline, the phone displays **Host offline**
+and the last state it received. Task actions are disabled. Commands are never queued, and a retried command reuses its `requestId` so it can
 never execute twice.
 
 Pairing tokens are one-time and expire in 10 minutes; phone sessions live 30
@@ -418,7 +406,7 @@ app that forwards encrypted envelopes, holds no task state, and is never
 shipped in the npm package. Deployment details live in
 [`relay/README.md`](https://github.com/probnaya-work/0x2f/blob/main/relay/README.md);
 a full setup-and-test walkthrough is in
-[`docs/remote-control.md`](https://github.com/probnaya-work/0x2f/blob/main/docs/remote-control.md).
+[`docs/remote-control.md`](docs/remote-control.md).
 
 ## Where your work lives
 
