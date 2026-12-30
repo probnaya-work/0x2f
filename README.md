@@ -5,13 +5,13 @@ Independent Computational Laboratory
 
 # 0x2F
 
-> **1.1.0 — review the context before continuing a task.**
+> **1.2.0 — review tasks in the redesigned Runtime.**
 > Install the versioned package using [Install](#install).
 > Local CLI, TUI and desktop Web are the release scope on macOS and Linux.
 > Phone companion and self-hosted remote access remain experimental.
-> [Release changes, support and qualification](docs/releases/1.1.0.md).
+> [Release changes, support and qualification](docs/releases/1.2.0.md).
 >
-> The [screen guide](docs/images/README.md) shows the redesigned interface in this branch.
+> The [screen guide](docs/images/README.md) follows one task from its result to the next run and shows how to adjust text size.
 
 0x2F is a local work router for coding agents. Give it engineering work —
 "Inspect why retries restart the whole run" — and it routes the task to a
@@ -59,7 +59,7 @@ piece of work.
 Tasks support cancellation/recovery, isolated worktrees and saved patches, independent checks, bounded continuation receipts, pinned remote-host execution and private backup/restore. Checks and human acceptance remain separate.
 [Quickstart](docs/quickstart.md) · [Commands and troubleshooting](docs/usage.md) ·
 [Observed harness compatibility](docs/harness-compatibility.md) ·
-[Release scope and verification](docs/releases/1.1.0.md) · [Roadmap](docs/roadmap.md).
+[Release scope and verification](docs/releases/1.2.0.md) · [Roadmap](docs/roadmap.md).
 Supported execution hosts are macOS and Linux/POSIX with Node.js ≥20; the
 release qualification covers macOS arm64 and Linux x86_64. Windows
 execution and an operated remote execution service are not qualified.
@@ -90,14 +90,14 @@ Install the versioned package into a separate prefix. This preserves the
 previous executable for rollback:
 
 ```bash
-npm install -g --prefix "$HOME/.local/0x2f-1.1" 0x2f@1.1.0
-export PATH="$HOME/.local/0x2f-1.1/bin:$PATH"
-2f version                       # 1.1.0
+npm install -g --prefix "$HOME/.local/0x2f-1.2" 0x2f@1.2.0
+export PATH="$HOME/.local/0x2f-1.2/bin:$PATH"
+2f version                       # 1.2.0
 ```
 
-A supplied `0x2f-1.1.0.tgz` can be installed in the same way by using its
-absolute path instead of `0x2f@1.1.0`. Verify `2f version` after either path;
-[upgrade and rollback](docs/releases/1.1.0.md#install-upgrade-and-rollback)
+A supplied `0x2f-1.2.0.tgz` can be installed in the same way by using its
+absolute path instead of `0x2f@1.2.0`. Verify `2f version` after either path;
+[upgrade and rollback](docs/releases/1.2.0.md#install-upgrade-and-rollback)
 cover an existing installation.
 
 ## Quick start
@@ -431,12 +431,12 @@ work first. Uninstalling the npm package leaves project state in place.
 ## Updating and uninstalling
 
 For an archive installation, install the next versioned archive into a fresh
-prefix and follow the [upgrade procedure](docs/releases/1.1.0.md#install-upgrade-and-rollback).
+prefix and follow the [upgrade procedure](docs/releases/1.2.0.md#install-upgrade-and-rollback).
 Use the versioned installation command above for a reproducible upgrade.
 Remove an installation explicitly from its own prefix:
 
 ```bash
-npm uninstall -g --prefix "$HOME/.local/0x2f-1.1" 0x2f
+npm uninstall -g --prefix "$HOME/.local/0x2f-1.2" 0x2f
 ```
 
 Project `.work/` state survives uninstalls — it belongs to the project, not
@@ -601,4 +601,4 @@ Use the matching executable to inspect/export/apply its isolated
 tasks; an old 0.2.0 executable must not execute them against the original checkout. Restore
 uses a new directory and disables credentials, host profiles and execution
 authority; it never replays a run. Review before configuring trust again.
-See [release upgrade/rollback](docs/releases/1.1.0.md#install-upgrade-and-rollback).
+See [release upgrade/rollback](docs/releases/1.2.0.md#install-upgrade-and-rollback).

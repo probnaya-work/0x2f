@@ -1,14 +1,14 @@
-# Quickstart — 1.1.0
+# Quickstart — 1.2.0
 
-Install **0x2f 1.1.0** from npm, or use the matching release archive.
+Install **0x2f 1.2.0** from npm, or use the matching release archive.
 
 Use macOS or Linux/POSIX, Node.js ≥20, npm, and an installed coding harness.
 The harness owns its authentication and model access; 0x2F has no account.
 
 ```sh
-npm install -g --prefix "$HOME/.local/0x2f-1.1" 0x2f@1.1.0
-export PATH="$HOME/.local/0x2f-1.1/bin:$PATH"
-2f version                   # 1.1.0
+npm install -g --prefix "$HOME/.local/0x2f-1.2" 0x2f@1.2.0
+export PATH="$HOME/.local/0x2f-1.2/bin:$PATH"
+2f version                   # 1.2.0
 cd /path/to/your/repository
 2f init
 2f providers
@@ -59,4 +59,4 @@ See [commands and troubleshooting](usage.md), [host setup](host-setup.md),
 [remote control](remote-control.md), [compatibility](harness-compatibility.md),
 and [remaining work](roadmap.md).
 
-[1.1.0 scope, changes and qualification](releases/1.1.0.md).
+[1.2.0 scope, changes and qualification](releases/1.2.0.md).

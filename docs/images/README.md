@@ -1,8 +1,8 @@
 # Runtime screen guide
 
 These captures follow **Trace the signal panel** in Beacon, a fictional
-workspace with three tasks. They show the redesigned interface from commit
-`6339f333`. For the released 1.1.0 interface, open the
+workspace with three tasks. They show the interface included in 1.2.0, captured at
+`6339f333`. To compare it with 1.1.0, open the
 [earlier view of the same task](runtime-review/web-1.1.0-light.png).
 
 <picture>
@@ -19,9 +19,7 @@ workspace with three tasks. They show the redesigned interface from commit
 | Which instructions and earlier results the next agent will receive | [Preview · light](runtime-review/preview-light.png) · [dark](runtime-review/preview-dark.png) · [busy workspace](runtime-review/preview-busy-dark.png) |
 | The selected task and actions in the terminal, then the command and exit status under `r` | [TUI · light](runtime-review/tui-light.png) · [dark](runtime-review/tui-dark.png) · [full report](runtime-review/tui-report-dark.png) |
 
-To use this version with your own tasks, run `npm ci` in this checkout. From
-an initialized workspace, run `node /path/to/0x2f/src/cli.mjs ui`, using the
-path to that checkout. [Follow the steps from result to preview](../continuation-preview.md#from-a-result-to-the-next-input).
+[Install 1.2.0](../quickstart.md) and run `2f ui` in your initialized workspace. [Follow the steps from result to preview](../continuation-preview.md#from-a-result-to-the-next-input).
 
 ## Text size
 
