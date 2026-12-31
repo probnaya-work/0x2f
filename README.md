@@ -1,112 +1,30 @@
-PROBNAYA / 0x2F
-INSTRUMENT
+# 0x2F Runtime
 
-Independent Computational Laboratory
+Keep one coding task across agent runs. Start it with Codex, review the result a day later and continue with OpenCode using the original request, your decisions and the previous result. The CLI, terminal UI and local web UI all read the same task history.
 
-# 0x2F
+**1.2.0** · macOS and Linux · Node.js 20 or later · Built by PROBNAYA
 
-> **1.2.0 — review tasks in the redesigned Runtime.**
-> Install the versioned package using [Install](#install).
-> Local CLI, TUI and desktop Web are the release scope on macOS and Linux.
-> Phone companion and self-hosted remote access remain experimental.
-> [Release changes, support and qualification](docs/releases/1.2.0.md).
->
-> The [screen guide](docs/images/README.md) follows one task from its result to the next run and shows how to adjust text size.
+[Quick start](#quick-start) · [Screen guide](docs/images/README.md) · [Commands](docs/usage.md) · [Release notes](docs/releases/1.2.0.md)
 
-0x2F is a local work router for coding agents. Give it engineering work —
-"Inspect why retries restart the whole run" — and it routes the task to a
-coding harness on your machine, runs it in the background, and tracks it
-through the lifecycle until you close it. **You work in terms of tasks, not
-agent sessions.**
-
-`0x2F` is hex for the ASCII `/` (47). The CLI is `2f`.
-
-Node.js ≥ 20, four direct dependencies (`ws`, `@noble/ciphers`, `@noble/hashes`, `string-width`),
-no build step, local-first.
-
-```text
-                          0x2F
-
-   Desktop                          Mobile
-   2f CLI · Web UI             phone browser
-        \                     (remote control,
-         \   one task,          via your relay —
-          \  many runs           outbound WS)
-           \                      /
-            └──────────┬─────────┘
-                       │
-        ┌──────────────┴──────────────┐
-        │         Task runtime        │
-        │   state · runs · events     │
-        │   permissions · decisions   │
-        └──────────────┬──────────────┘
-                       │  one worker per run
-        ┌──────────────┼──────────────┐
-        ▼              ▼              ▼              ▼
-   claude-code      codex          deepseek-harness   gemini
-                        │ any ACP / command agent
-        └──────────────┼──────────────┘
-                       ▼
-              your local project
-```
-
-The task is the persistent unit of work. Each run is one disposable agent
-session through one harness. 0x2F keeps the task coherent across runs, exposes
-what the agent is doing, surfaces decisions when human attention is required,
-and lets you intervene — without treating every agent session as a separate
-piece of work.
-
-Tasks support cancellation/recovery, isolated worktrees and saved patches, independent checks, bounded continuation receipts, pinned remote-host execution and private backup/restore. Checks and human acceptance remain separate.
-[Quickstart](docs/quickstart.md) · [Commands and troubleshooting](docs/usage.md) ·
-[Observed harness compatibility](docs/harness-compatibility.md) ·
-[Release scope and verification](docs/releases/1.2.0.md) · [Roadmap](docs/roadmap.md).
-Supported execution hosts are macOS and Linux/POSIX with Node.js ≥20; the
-release qualification covers macOS arm64 and Linux x86_64. Windows
-execution and an operated remote execution service are not qualified.
-Complete physical mobile browser qualification remains open;
-the responsive companion and self-hosted HTTPS path remain experimental.
-
-## Why it exists
-
-Coding harnesses have their own session history and resume capabilities. 0x2F
-keeps a separate task record across those harnesses: the original request,
-constraints, decisions, run inputs and saved results. Continue the same work
-through another supported harness without manually assembling the handoff.
+Looking for the Mac app that helps you retrace decisions across projects? [Request a 0x2F Desktop beta invitation](https://0x2f.space/#early-access).
 
 ## Install
 
-Requires **Node.js ≥ 20** and at least one coding harness on your PATH:
-[Claude Code](https://code.claude.com/docs) (`claude`) is the built-in
-default, [Codex](https://github.com/openai/codex) (`codex`),
-[DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) (`dsh`),
-[Gemini CLI](https://github.com/google-gemini/gemini-cli) (`gemini`), and
-[OpenCode](https://opencode.ai/) (`opencode`, through ACP)
-are also built in, and any ACP-compatible agent or headless executable
-can be added per project (see [Providers](#providers)). 0x2F itself is one
-small package with WebSocket and cryptography dependencies, no build step,
-no accounts. The Web runtime and task workers run as background processes.
-
-Install the versioned package into a separate prefix. This preserves the
-previous executable for rollback:
-
-```bash
-npm install -g --prefix "$HOME/.local/0x2f-1.2" 0x2f@1.2.0
-export PATH="$HOME/.local/0x2f-1.2/bin:$PATH"
-2f version                       # 1.2.0
+```sh
+npm install -g 0x2f@1.2.0
+2f version                         # 1.2.0
 ```
 
-A supplied `0x2f-1.2.0.tgz` can be installed in the same way by using its
-absolute path instead of `0x2f@1.2.0`. Verify `2f version` after either path;
-[upgrade and rollback](docs/releases/1.2.0.md#install-upgrade-and-rollback)
-cover an existing installation.
+Sign in to a supported coding tool on your machine before starting a task. Claude Code, Codex, DeepSeek Harness, Gemini CLI and OpenCode have built-in provider entries. For a side-by-side installation, use the [separate prefix in the quickstart](docs/quickstart.md). For an existing installation, see [upgrade and rollback](docs/releases/1.2.0.md#install-upgrade-and-rollback).
 
 ## Quick start
 
-Inside the repository you want to work on:
+In the project you want to work on, choose a provider listed as available by `2f providers`. This example uses Codex. Starting the task runs that provider on your machine.
 
 ```bash
 2f init                          # create .work/ with project.md and rules.md
-2f new "Investigate why retries restart the whole run"
+2f providers
+2f new "Trace how retries are handled in this project" --provider codex
 2f                               # list tasks
 2f open 1                        # use the actual ID printed by new
 2f tui                           # open the terminal client (full screen)
@@ -188,6 +106,13 @@ run, or what to install if none is available.
 If `2f new` refuses with "Execution provider ... is unavailable", no harness
 is on PATH — install one, or configure a provider (see
 [Providers](#providers)).
+
+## Why it exists
+
+Coding harnesses have their own session history and resume capabilities. 0x2F
+keeps a separate task record across those harnesses: the original request,
+constraints, decisions, run inputs and saved results. Continue the same work
+through another supported harness without manually assembling the handoff.
 
 ## How a task works
 
