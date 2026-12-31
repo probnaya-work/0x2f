@@ -6,7 +6,7 @@ Keep one coding task across agent runs. Start it with Codex, review the result a
 
 [Quick start](#quick-start) · [Screen guide](docs/images/README.md) · [Commands](docs/usage.md) · [Release notes](docs/releases/1.2.0.md)
 
-Looking for the Mac app that helps you retrace decisions across projects? [Request a 0x2F Desktop beta invitation](https://0x2f.space/#early-access).
+For the Mac app that helps you retrace decisions across projects, [request a Desktop beta invitation](https://0x2f.space/#early-access). To see how Desktop imports a folder, [run its local reader example](https://github.com/probnaya-work/0x2f-local-reader).
 
 ## Install
 
