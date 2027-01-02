@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — 2027-01-02
+
+- Update the MIT copyright notice to 2026–2027.
+
+[Install, upgrade and rollback](docs/releases/1.2.1.md).
+
 ## 1.2.0 — 2026-12-30
 
 - Review a task’s request, result, evidence and next action in the redesigned Web, phone and terminal interfaces.

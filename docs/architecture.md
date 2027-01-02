@@ -1,6 +1,6 @@
 # 0x2F — Architecture
 
-> **1.2.0**: [release scope and qualification](releases/1.2.0.md),
+> **1.2.1**: [release scope and qualification](releases/1.2.1.md),
 > [execution/isolation/context contracts](engineering/2026-11-02/FOUNDATIONS.md),
 > and [operations](releases/0.3.0-operations.md).
 

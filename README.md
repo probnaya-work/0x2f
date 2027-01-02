@@ -2,20 +2,20 @@
 
 Keep one coding task across agent runs. Start it with Codex, review the result a day later and continue with OpenCode using the original request, your decisions and the previous result. The CLI, terminal UI and local web UI all read the same task history.
 
-**1.2.0** · macOS and Linux · Node.js 20 or later · Built by PROBNAYA
+**1.2.1** · macOS and Linux · Node.js 20 or later · Built by PROBNAYA
 
-[Quick start](#quick-start) · [Screen guide](docs/images/README.md) · [Commands](docs/usage.md) · [Release notes](docs/releases/1.2.0.md)
+[Quick start](#quick-start) · [Screen guide](docs/images/README.md) · [Commands](docs/usage.md) · [Release notes](docs/releases/1.2.1.md)
 
 For the Mac app that helps you retrace decisions across projects, [request a Desktop beta invitation](https://0x2f.space/#early-access). To see how Desktop imports a folder, [run its local reader example](https://github.com/probnaya-work/0x2f-local-reader).
 
 ## Install
 
 ```sh
-npm install -g 0x2f@1.2.0
-2f version                         # 1.2.0
+npm install -g 0x2f@1.2.1
+2f version                         # 1.2.1
 ```
 
-Sign in to a supported coding tool on your machine before starting a task. Claude Code, Codex, DeepSeek Harness, Gemini CLI and OpenCode have built-in provider entries. For a side-by-side installation, use the [separate prefix in the quickstart](docs/quickstart.md). For an existing installation, see [upgrade and rollback](docs/releases/1.2.0.md#install-upgrade-and-rollback).
+Sign in to a supported coding tool on your machine before starting a task. Claude Code, Codex, DeepSeek Harness, Gemini CLI and OpenCode have built-in provider entries. For a side-by-side installation, use the [separate prefix in the quickstart](docs/quickstart.md). For an existing installation, see [upgrade and rollback](docs/releases/1.2.1.md#install-upgrade-and-rollback).
 
 ## Quick start
 
@@ -356,7 +356,7 @@ work first. Uninstalling the npm package leaves project state in place.
 ## Updating and uninstalling
 
 For an archive installation, install the next versioned archive into a fresh
-prefix and follow the [upgrade procedure](docs/releases/1.2.0.md#install-upgrade-and-rollback).
+prefix and follow the [upgrade procedure](docs/releases/1.2.1.md#install-upgrade-and-rollback).
 Use the versioned installation command above for a reproducible upgrade.
 Remove an installation explicitly from its own prefix:
 
@@ -526,4 +526,4 @@ Use the matching executable to inspect/export/apply its isolated
 tasks; an old 0.2.0 executable must not execute them against the original checkout. Restore
 uses a new directory and disables credentials, host profiles and execution
 authority; it never replays a run. Review before configuring trust again.
-See [release upgrade/rollback](docs/releases/1.2.0.md#install-upgrade-and-rollback).
+See [release upgrade/rollback](docs/releases/1.2.1.md#install-upgrade-and-rollback).

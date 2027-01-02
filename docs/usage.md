@@ -1,6 +1,6 @@
-# Commands and troubleshooting — 1.2.0
+# Commands and troubleshooting — 1.2.1
 
-> **1.2.0**: [release scope and upgrade/rollback](releases/1.2.0.md) and
+> **1.2.1**: [release scope and upgrade/rollback](releases/1.2.1.md) and
 > [execution/isolation/context contracts](engineering/2026-11-02/FOUNDATIONS.md).
 
 `2f --help` is the command reference. Run commands in the Task's workspace.
